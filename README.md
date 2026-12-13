@@ -6,7 +6,48 @@ does not modify the ROM or save, download game assets, redistribute graphics,
 or depend on OpenWalker at runtime. This repository ships code and synthetic
 tests, not game art.
 
-## Quick start
+## Desktop application
+
+Download the Windows or Linux x86-64 portable package from the Actions
+artifacts, extract the archive, and launch `OpenWalker-Extractor.exe`
+(Windows) or `OpenWalker-Extractor` (Linux). No Python installation or
+internet connection is needed for the packaged app. On Linux, if needed,
+run `chmod +x OpenWalker-Extractor` first; the binary targets glibc 2.35+
+and a desktop with X11/XWayland. It is not a universal AppImage.
+
+1. Click **Browse** and select your local HGSS `.nds` file.
+2. Click **Extract** and choose an existing destination folder.
+3. The app creates a new `OpenWalker-sprites` folder there. If that name
+   already exists, it creates `OpenWalker-sprites-2`, etc., rather than
+   overwriting anything. The progress bar tracks extraction; after it finishes,
+   **Open output folder** opens the portable pack.
+
+The GUI uses the same extractor as the CLI, including the same exact TXT
+frames and optional-preview PNGs (enabled by default). Nothing is bundled
+with the executable except the application and its runtime libraries.
+
+### Run or build the GUI from source
+
+With Python 3.10+ and Tk installed (`python3-tk` on Debian/Ubuntu):
+
+```sh
+python3 desktop.py
+```
+
+To build a standalone executable on the intended platform:
+
+```sh
+python3 -m pip install -r requirements-build.txt
+python3 tools/package_desktop.py
+```
+
+The platform's binary plus applicable notices is in `package/`. CI also
+runs the frozen app through its Browse/Extract callbacks with a synthetic
+ROM, including a collision and error case. Windows and Linux builds are
+separate; no 3DS/Android extractor is needed, because the output is
+portable across OpenWalker's platforms.
+
+## Command-line quick start
 
 Requires Python **3.10+**, with no third-party packages. From a checkout:
 
@@ -121,7 +162,7 @@ The tests generate a **fictional ROM** and exercise malformed inputs,
 compression, exact pixel order, separate animation frames, gender/form
 selectors, PNG export and complete CLI output. CI also exercises OpenWalker's
 real host importer with the fictional pack. No original game ROM is stored
-in CI or shipped. Physical/user-owned ROM verification is still required.
+in CI or shipped. Isaac confirmed the extraction worked on both user-owned HeartGold and SoulSilver ROMs. The packaged desktop GUI is built and separately smoke-tested with synthetic data.
 
 ```sh
 python3 -m unittest discover -s tests -v

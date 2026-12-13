@@ -1,0 +1,2 @@
+# Build-time only; extraction/GUI source has no pip dependencies.
+pyinstaller==6.22.3

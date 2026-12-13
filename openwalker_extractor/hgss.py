@@ -11,6 +11,7 @@ import shutil
 import struct
 import tempfile
 import zlib
+from collections.abc import Callable
 from .formats import FormatError, NdsRom, checked_slice, narc, lz10
 
 LARGE_PATH = "a/2/5/6"
@@ -172,18 +173,34 @@ def read_game(rom_path: Path):
     return metadata, large, small, pairs, routes
 
 
-def extract(rom_path: Path, output: Path, *, png: bool = True) -> dict:
+def extract(rom_path: Path, output: Path, *, png: bool = True,
+            progress: Callable[[str, int, int], None] | None = None) -> dict:
     output = Path(output).expanduser().resolve()
     if output.exists():
         raise FormatError(f"Output directory already exists: {output}")
     if not output.parent.is_dir():
         raise FormatError("Output parent directory must exist")
+    def report(phase: str, completed: int, total: int) -> None:
+        if progress is not None:
+            progress(phase, completed, total)
+
+    report("Reading the ROM", 0, 0)
     metadata, large, small, pairs, routes = read_game(rom_path)
+    total = 2 * (len(large) + SMALL_COUNT) + len(routes) + 1
+    completed = 0
     records = indices(pairs)
     # Validate and decode all specified large and small archive members before
     # creating files. Extra small members (if any) are not guessed at.
-    frames_large = [decode_pair(member, 64, 48) for member in large]
-    frames_small = [decode_pair(small[i], 32, 24) for i in range(SMALL_COUNT)]
+    frames_large, frames_small = [], []
+    for phase, members, frames, w, h in (
+            ("Decoding large sprites", large, frames_large, 64, 48),
+            ("Decoding small sprites", small[:SMALL_COUNT], frames_small, 32, 24)):
+        report(phase, completed, total)
+        for member in members:
+            frames.append(decode_pair(member, w, h))
+            completed += 1
+            if completed % 32 == 0:
+                report(phase, completed, total)
     if any(not 0 <= r["large_index"] < len(frames_large) or
            not 0 <= r["small_index"] < len(frames_small) for r in records):
         raise FormatError("Sprite lookup references nonexistent archive member")
@@ -193,9 +210,14 @@ def extract(rom_path: Path, output: Path, *, png: bool = True) -> dict:
         (stage / "small").mkdir()
         (stage / "routes").mkdir()
         for kind, w, h, frames in (("large", 64, 48, frames_large), ("small", 32, 24, frames_small)):
+            phase = f"Writing {kind} sprites"
+            report(phase, completed, total)
             for index, pair in enumerate(frames):
                 for frame, pixels in enumerate(pair):
                     write_frame(stage / kind / f"{index:03d}-{frame}.txt", pixels, w, h, png)
+                completed += 1
+                if completed % 32 == 0:
+                    report(phase, completed, total)
         manifest = {"schema": 1, "species_namespace": "national", "entries": []}
         for record in records:
             entry = {k: record[k] for k in ("species", "form", "gender") if k in record}
@@ -203,10 +225,13 @@ def extract(rom_path: Path, output: Path, *, png: bool = True) -> dict:
                 entry[kind] = [f"{kind}/{record[kind + '_index']:03d}-{f}.txt" for f in range(2)]
             manifest["entries"].append(entry)
         backgrounds = {}
+        report("Writing route backgrounds", completed, total)
         for i, raw in routes.items():
             relative = f"routes/background-{i}.txt"
             write_frame(stage / relative, decode_frame(raw, 32, 24), 32, 24, png)
             backgrounds[str(i)] = relative
+            completed += 1
+        report("Creating sprite manifest", completed, total)
         _write_json(stage / "manifest.json", manifest)
         _write_json(stage / "route-backgrounds.json", {"schema": 1, "catalog": "hgss", "backgrounds": backgrounds})
         _write_json(stage / "extraction-info.json", {"schema": 1, **metadata,
@@ -217,4 +242,5 @@ def extract(rom_path: Path, output: Path, *, png: bool = True) -> dict:
     finally:
         if stage.exists():
             shutil.rmtree(stage)
+    report("Complete", total, total)
     return {**metadata, "species": SPECIES_COUNT, "sprite_entries": len(records), "route_backgrounds": len(routes)}
