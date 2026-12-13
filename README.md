@@ -294,10 +294,13 @@ when required; unmapped slots use OpenWalker's original defaults. Other
 regions or changed overlay pointers are rejected rather than guessing:
 uncheck the optional mode to extract the original regular sprite pack.
 `native-sound-scores.json` contains the 16 original duration/pitch sequences
-for future native sound synthesis. These are raw score records, **not**
-playable audio files or currently supported sound replacements. The local
-theme JSON contains only the mapped visual icons, not personal data or game
-behavior.
+for the native sound theme player in current OpenWalker builds. Select this
+file directly via Android Theme → Import sound theme JSON, copy it beside
+the 3DS walker profile, or pass it to desktop OpenWalker with
+`--sound-theme FILE`. No additional conversion or firmware dump is required.
+These are raw score records synthesized by OpenWalker, not ordinary audio
+files. See the [sound theme guide](https://github.com/Coros74/Openwalker/blob/main/docs/sound-theme.md).
+The independent local icon theme contains only mapped visuals.
 
 The optional separate mode for a **lawfully obtained local original
 Pokéwalker firmware image** supports the verified 48 KiB revision documented

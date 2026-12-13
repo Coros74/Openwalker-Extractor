@@ -93,7 +93,7 @@ def checked_overlay_theme(overlay,base):
             raise FormatError(f"Native UI asset pointer differs: {name}")
         raw=checked_slice(overlay,source-base,w*h//4,name)
         icons[name]=fit(decode_raster(raw,w,h),w,h,tw,th,transparent)
-    # Raw note commands are isolated from runtime theme; future sound player
+    # Raw note commands are isolated from runtime icon theme; sound player
     # can synthesize them. Two independent literal pointers and every entry
     # pointer must match the verified transfer routine before reading bytes.
     if u32(overlay,0x021F0DB8-base)!=0x021FF2CC or u32(overlay,0x021F0DBC-base)!=0x021FF244:
