@@ -1,0 +1,69 @@
+name: Publish OpenWalker Extractor 1.0
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-v1.0.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: extractor-release-v1.0
+  cancel-in-progress: false
+jobs:
+  desktop:
+    uses: ./.github/workflows/test.yml
+  appimage:
+    uses: ./.github/workflows/appimage.yml
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: [desktop, appimage]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: OpenWalker-Extractor-Windows-x64
+          path: windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: OpenWalker-Extractor-x86_64-AppImage
+          path: linux
+      - name: Prepare permanent release assets
+        run: |
+          set -euo pipefail
+          test -s windows/OpenWalker-Extractor.exe
+          test -s windows/LICENSE
+          test -d windows/third-party-notices
+          (cd linux && sha256sum -c SHA256SUMS)
+          mkdir release
+          (cd windows && zip -q -r ../release/OpenWalker-Extractor-Windows-x64-portable.zip .)
+          cp linux/OpenWalker-Extractor-x86_64.AppImage release/
+          (cd release && sha256sum OpenWalker-Extractor-Windows-x64-portable.zip OpenWalker-Extractor-x86_64.AppImage > SHA256SUMS)
+      - name: Publish v1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view v1.0 --json tagName >/dev/null 2>&1; then
+            echo "Release v1.0 already exists; refusing to overwrite it."
+            exit 1
+          fi
+          cat > /tmp/release-notes.md <<'EOF'
+          First stable release of the standalone OpenWalker sprite extractor.
+
+          - Windows x64 portable ZIP and Linux x86-64 AnyLinux AppImage.
+          - Simple offline GUI: select a local HeartGold or SoulSilver ROM, extract, and choose a destination folder.
+          - Exports two-frame 64×48 and 32×24 sprites, route backgrounds, PNG previews and an OpenWalker-compatible manifest.
+          - Never modifies the source ROM or overwrites an existing output pack. No game files or graphics are included.
+          - Tested with both games on Windows and Linux; automated AppImage tests cover Arch, Debian and Alpine.
+
+          **Windows:** unzip and launch OpenWalker-Extractor.exe.
+          **Linux:** download the AppImage, make it executable, and launch it. Requires x86-64 and an X11/XWayland desktop. If FUSE mounting is unavailable, use `APPIMAGE_EXTRACT_AND_RUN=1 ./OpenWalker-Extractor-x86_64.AppImage`.
+
+          See the README for extraction details, limitations and source usage. SHA256SUMS verifies both download files.
+          EOF
+          gh release create v1.0 release/* --target "$GITHUB_SHA" --title "OpenWalker Extractor 1.0" --notes-file /tmp/release-notes.md --latest
+          gh release view v1.0 --json url,tagName,isDraft,isPrerelease,assets

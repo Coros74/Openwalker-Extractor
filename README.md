@@ -8,10 +8,10 @@ tests, not game art.
 
 ## Desktop application
 
-Download the Windows portable package or the Linux x86-64 **AnyLinux
-AppImage** from the Actions artifacts, extract the artifact ZIP, and launch
-`OpenWalker-Extractor.exe` (Windows) or
-`OpenWalker-Extractor-x86_64.AppImage` (Linux). On Linux, make it executable
+Download the Windows portable ZIP or the Linux x86-64 **AnyLinux
+AppImage** from [GitHub Releases](https://github.com/Coros74/Openwalker-Extractor/releases/latest).
+Extract the Windows ZIP and launch `OpenWalker-Extractor.exe`, or launch
+`OpenWalker-Extractor-x86_64.AppImage` directly on Linux. On Linux, make it executable
 with your file manager or `chmod +x OpenWalker-Extractor-x86_64.AppImage`.
 No Python installation or internet connection is needed.
 
@@ -170,7 +170,7 @@ The tests generate a **fictional ROM** and exercise malformed inputs,
 compression, exact pixel order, separate animation frames, gender/form
 selectors, PNG export and complete CLI output. CI also exercises OpenWalker's
 real host importer with the fictional pack. No original game ROM is stored
-in CI or shipped. Extraction has been tested successfully against user-owned copies of both HeartGold and SoulSilver. The packaged desktop GUI is built and separately smoke-tested with synthetic data.
+in CI or shipped. Extraction has been tested successfully against user-owned copies of both HeartGold and SoulSilver. The Windows GUI and AnyLinux AppImage were also verified by the owner. The packaged desktop GUI is built and separately smoke-tested with synthetic data.
 
 ```sh
 python3 -m unittest discover -s tests -v
