@@ -30,11 +30,12 @@ def available_output(parent: Path) -> Path:
 
 
 class ExtractorApp:
-    def __init__(self, root, *, rom_dialog=None, destination_dialog=None, dialogs=True):
+    def __init__(self, root, *, rom_dialog=None, destination_dialog=None, renderer_dialog=None, dialogs=True):
         self.root = root
         self.rom_dialog = rom_dialog or self._choose_rom_dialog
         self.destination_dialog = destination_dialog or self._destination_dialog
         self.dialogs = dialogs
+        self.renderer_dialog=renderer_dialog or self._renderer_dialog
         self.events = queue.Queue()
         self.rom = None
         self.last_output = None
@@ -42,7 +43,7 @@ class ExtractorApp:
         self.error = None
         self.result = None
         root.title("OpenWalker Extractor")
-        root.minsize(480, 320)
+        root.minsize(480, 350)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.columnconfigure(0, weight=1)
         root.rowconfigure(0, weight=1)
@@ -63,23 +64,43 @@ class ExtractorApp:
         self.box_icons=tk.BooleanVar(value=True)
         self.box_check=ttk.Checkbutton(panel,text="Include full-color PC box icons",variable=self.box_icons)
         self.box_check.grid(row=4,column=0,columnspan=2,sticky="w",pady=(0,8))
+        self.music_renderer=None
+        self.music_enabled=tk.BooleanVar(value=False)
+        self.music_check=ttk.Checkbutton(panel,text="Include original menu music (choose DualRip-cli)",variable=self.music_enabled,
+                                         command=self.choose_music_renderer)
+        self.music_check.grid(row=5,column=0,columnspan=2,sticky="w",pady=(0,8))
         self.start = ttk.Button(panel, text="Extract", command=self.choose_destination, state="disabled")
-        self.start.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(0, 12))
+        self.start.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(0, 12))
         self.progress = ttk.Progressbar(panel, mode="determinate", maximum=100, value=0)
-        self.progress.grid(row=6, column=0, columnspan=2, sticky="ew")
+        self.progress.grid(row=7, column=0, columnspan=2, sticky="ew")
         self.status = tk.StringVar(value="Select a ROM to begin.")
         self.status_label = ttk.Label(panel, textvariable=self.status, wraplength=460, justify="left")
-        self.status_label.grid(row=7, column=0, columnspan=2, sticky="w", pady=(8, 8))
+        self.status_label.grid(row=8, column=0, columnspan=2, sticky="w", pady=(8, 8))
         self.open_folder = ttk.Button(panel, text="Open output folder", command=self.open_result, state="disabled")
-        self.open_folder.grid(row=8, column=0, columnspan=2, sticky="w")
+        self.open_folder.grid(row=9, column=0, columnspan=2, sticky="w")
         ttk.Label(panel, text="Offline • your ROM is never modified", foreground="#606060").grid(
-            row=9, column=0, columnspan=2, sticky="w", pady=(12, 0))
+            row=10, column=0, columnspan=2, sticky="w", pady=(12, 0))
         panel.bind("<Configure>", lambda e: self.status_label.configure(wraplength=max(200, e.width - 36)))
         self.root.after(60, self.poll)
 
     def _choose_rom_dialog(self):
         return filedialog.askopenfilename(parent=self.root, title="Select a HeartGold or SoulSilver ROM",
                                            filetypes=[("Nintendo DS ROM", "*.nds"), ("All files", "*")])
+
+    def choose_music_renderer(self):
+        if not self.music_enabled.get():
+            self.music_renderer=None
+            return
+        chosen=self.renderer_dialog()
+        if not chosen or not Path(chosen).is_file():
+            self.music_enabled.set(False)
+            self.music_renderer=None
+            return
+        self.music_renderer=Path(chosen).resolve()
+
+    def _renderer_dialog(self):
+        return filedialog.askopenfilename(parent=self.root,title="Choose your installed DualRip-cli executable",
+                                         filetypes=[("DualRip CLI","DualRip-cli*"),("All files","*")])
 
     def _destination_dialog(self):
         return filedialog.askdirectory(parent=self.root, title="Choose where to save the sprite pack",
@@ -123,17 +144,18 @@ class ExtractorApp:
         self.start.configure(state="disabled")
         self.browse.configure(state="disabled")
         self.box_check.configure(state="disabled")
+        self.music_check.configure(state="disabled")
         self.open_folder.configure(state="disabled")
         self.status.set("Reading the ROM…")
         self.progress.configure(mode="indeterminate")
         self.progress.start(12)
         # The worker never touches Tk. Main-loop polling keeps the UI responsive.
-        worker = threading.Thread(target=self._worker, args=(self.rom, output, self.box_icons.get()), daemon=False)
+        worker = threading.Thread(target=self._worker, args=(self.rom, output, self.box_icons.get(), self.music_renderer if self.music_enabled.get() else None), daemon=False)
         worker.start()
 
-    def _worker(self, rom, output, box_icons):
+    def _worker(self, rom, output, box_icons, music_renderer):
         try:
-            result = extract(rom, output, box_icons=box_icons, progress=lambda *p: self.events.put(("progress", *p)))
+            result = extract(rom, output, box_icons=box_icons, music_renderer=music_renderer, progress=lambda *p: self.events.put(("progress", *p)))
         except Exception as exc:
             self.events.put(("error", str(exc) or type(exc).__name__))
         else:
@@ -161,7 +183,9 @@ class ExtractorApp:
                 self.finish()
                 self.progress.configure(mode="determinate", maximum=100, value=100)
                 self.status.set(f"Complete! {self.result['species']} species and "
-                                f"{self.result['route_backgrounds']} route backgrounds, {self.result['box_icons']} box icons saved to:\n{self.last_output}")
+                                f"{self.result['route_backgrounds']} route backgrounds, {self.result['box_icons']} box icons"
+                                + (" and menu music" if "menu_music" in self.result else "")
+                                + f" saved to:\n{self.last_output}")
                 self.open_folder.configure(state="normal")
         self.root.after(60, self.poll)
 
@@ -170,6 +194,7 @@ class ExtractorApp:
         self.progress.stop()
         self.browse.configure(state="normal")
         self.box_check.configure(state="normal")
+        self.music_check.configure(state="normal")
         self.start.configure(state="normal" if self.rom is not None else "disabled")
         self.open_folder.configure(state="normal" if self.last_output else "disabled")
 
@@ -220,13 +245,15 @@ class ExtractorApp:
             self.root.destroy()
 
 
-def smoke(rom, destination):
+def smoke(rom, destination, renderer=None):
     """CI-only: run the actual Browse/Extract callbacks and window event loop."""
     root = tk.Tk()
     root.withdraw()
-    app = ExtractorApp(root, rom_dialog=lambda: rom, destination_dialog=lambda: destination, dialogs=False)
+    app = ExtractorApp(root, rom_dialog=lambda: rom, destination_dialog=lambda: destination,
+                       renderer_dialog=lambda: renderer, dialogs=False)
     result = [1]
     app.browse.invoke()
+    if renderer:app.music_check.invoke()
     app.start.invoke()
 
     def check():
@@ -238,6 +265,7 @@ def smoke(rom, destination):
                 and app.result["species"] == 493 and app.result["route_backgrounds"] == 8
                 and app.result["box_icons"] == 536
                 and (app.last_output/"box"/"008-0.rgba").is_file()
+                and (not renderer or ("menu_music" in app.result and (app.last_output/"music"/"pokewalker-menu.wav").is_file()))
                 and app.open_folder.instate(["!disabled"])):
             result[0] = 0
         # A file-based diagnostic works for Windows windowed executables
@@ -259,9 +287,12 @@ def smoke(rom, destination):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="OpenWalker Extractor desktop application")
     parser.add_argument("--smoke-test", nargs=2, metavar=("ROM", "DESTINATION"), help=argparse.SUPPRESS)
+    parser.add_argument("--smoke-test-music",nargs=3,metavar=("ROM","DESTINATION","RENDERER"),help=argparse.SUPPRESS)
     # PyInstaller GUI-mode does not provide stdout/stderr on Windows, so normal
     # invocation has no command-line output; errors during extraction are dialogs.
     args = parser.parse_args(argv)
+    if args.smoke_test_music:
+        return smoke(*args.smoke_test_music)
     if args.smoke_test:
         return smoke(*args.smoke_test)
     root = tk.Tk()

@@ -93,7 +93,7 @@ def fake_box_member(index):
     return nitro_resource(b"RGCN",b"RAHC",struct.pack("<HH5I",0xffff,0xffff,3,0x10,0,1024,24)+raw)
 
 
-def fake_rom(path,with_box=True):
+def fake_rom(path,with_box=True,music_sdat=None):
     large = fake_narc([fake_member(i, 64, 48) for i in range(664)])
     small = fake_narc([fake_member(i, 32, 24) for i in range(540)])
     overlay, _ = fake_overlay()
@@ -112,6 +112,14 @@ def fake_rom(path,with_box=True):
         file_ids.extend([0,2])
         parents.extend([0xF001,0xF005])
         members.append(fake_narc([fake_palette()]+[fake_box_member(i) for i in range(1,BOX_COUNT)]))
+    if music_sdat is not None:
+        data_id=0xF000+len(subtables)
+        sound_id=data_id+1
+        subtables[0]+=directory(b"data",data_id)
+        subtables.extend([directory(b"sound",sound_id),bytes([len(b"gs_sound_data.sdat")])+b"gs_sound_data.sdat"])
+        file_ids.extend([0,len(members)])
+        parents.extend([0xF000,data_id])
+        members.append(music_sdat)
     overlay_id=len(members)
     members.append(overlay)
     offsets=[len(subtables)*8]

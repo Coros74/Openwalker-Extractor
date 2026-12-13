@@ -218,3 +218,51 @@ The optional PC box path is verified on generated synthetic Nitro resources,
 including tile order, frame offsets, palette bank mapping, transparent pixels,
 and import/session isolation. Real-ROM verification of this new option is
 still pending; the existing walker-only extraction is unchanged.
+
+## Optional original HGSS Pokéwalker menu music
+
+The DS host menu plays SSEQ `SEQ_GS_PHC` (1175), confirmed by the
+[original menu overlay](https://github.com/pret/pokeheartgold/blob/1d3ed07c1eb41af5943ac525e734a7217600e243/asm/overlay_112.s)
+and [sequence constants](https://github.com/pret/pokeheartgold/blob/1d3ed07c1eb41af5943ac525e734a7217600e243/include/constants/sndseq.h).
+The music is separate from the handheld's beeps. It is sequenced music, not
+a ready-made audio file.
+
+Use the optional [DualRip CLI](https://github.com/TetraSsky/DualRip/releases)
+obtained separately from its own project. This renderer is **not** bundled
+or downloaded by the Extractor. In the graphical Extractor, tick
+**Include original menu music** and select the installed `DualRip-cli`
+executable (`.exe` on Windows). Then select the ROM and extract as normal.
+The Extractor verifies the supplied ROM's sound archive and sequence name,
+renders only this track locally, and writes `music/pokewalker-menu.wav`
+inside the new pack. The temporary SDAT and renderer outputs are removed.
+The original ROM and previously extracted packs remain unchanged.
+
+The equivalent command-line option is:
+
+```sh
+python3 -m openwalker_extractor /path/to/HeartGold.nds --out new-pack --music-renderer /path/to/DualRip-cli
+```
+
+Already have the sprites? Export only the music into a new directory:
+
+```sh
+python3 -m openwalker_extractor /path/to/HeartGold.nds --music-only --out new-music --music-renderer /path/to/DualRip-cli
+```
+
+The result is `new-music/pokewalker-menu.wav`, directly accepted by the
+[OpenWalker host music importer](https://github.com/Coros74/Openwalker/blob/main/docs/menu-music.md).
+It is stereo/mono PCM16 at 32768 Hz with original forward loop points in the
+WAV `smpl` chunk, **no separate manual conversion required**. The user
+installs or builds the trusted optional renderer once; without it normal
+sprite extraction is unchanged. An invalid archive, renderer failure, or
+missing loop leaves no partially published pack. Neither the renderer nor
+copyrighted audio is shipped in Extractor packages.
+
+Tested with DualRip 3.0.0 source revision
+[258ea6346ec6fa3a7005b7dd091f595abf258a57](https://github.com/TetraSsky/DualRip/tree/258ea6346ec6fa3a7005b7dd091f595abf258a57)
+(MIT; its credits identify the upstream FeOS/NCSF engine). CI uses the actual
+pinned source only as a test executable, renders an artificial original
+PSG sequence in a synthetic SDAT/ROM, checks nonzero audio and the loop
+markers, and feeds the final WAV to the actual OpenWalker host importer.
+Real HGSS ROM rendering and the future picker playback remain to be
+verified. Do not publish a user's extracted soundtrack.
