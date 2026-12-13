@@ -13,6 +13,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from .hgss import extract
+from .ui_theme import extract_firmware
 
 
 def available_output(parent: Path) -> Path:
@@ -43,7 +44,7 @@ class ExtractorApp:
         self.error = None
         self.result = None
         root.title("OpenWalker Extractor")
-        root.minsize(480, 350)
+        root.minsize(480, 380)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.columnconfigure(0, weight=1)
         root.rowconfigure(0, weight=1)
@@ -53,9 +54,9 @@ class ExtractorApp:
         panel.columnconfigure(0, weight=1)
         ttk.Label(panel, text="OpenWalker Extractor", font=("TkDefaultFont", 17, "bold")).grid(
             row=0, column=0, columnspan=2, sticky="w")
-        ttk.Label(panel, text="Create a portable sprite pack from your HeartGold or SoulSilver ROM.",
+        ttk.Label(panel, text="Extract a portable sprite pack from HGSS or resident assets from local walker firmware.",
                   wraplength=460, justify="left").grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 16))
-        ttk.Label(panel, text="Nintendo DS ROM (.nds)").grid(row=2, column=0, columnspan=2, sticky="w")
+        ttk.Label(panel, text="Nintendo DS ROM (.nds) or verified firmware (.bin)").grid(row=2, column=0, columnspan=2, sticky="w")
         self.rom_text = tk.StringVar(value="No ROM selected")
         self.path_entry = ttk.Entry(panel, textvariable=self.rom_text, state="readonly")
         self.path_entry.grid(row=3, column=0, sticky="ew", pady=(4, 12))
@@ -69,23 +70,26 @@ class ExtractorApp:
         self.music_check=ttk.Checkbutton(panel,text="Include original menu music (choose DualRip-cli)",variable=self.music_enabled,
                                          command=self.choose_music_renderer)
         self.music_check.grid(row=5,column=0,columnspan=2,sticky="w",pady=(0,8))
+        self.ui_icons=tk.BooleanVar(value=False)
+        self.ui_check=ttk.Checkbutton(panel,text="Include original walker UI icons (US HGSS)",variable=self.ui_icons)
+        self.ui_check.grid(row=6,column=0,columnspan=2,sticky="w",pady=(0,8))
         self.start = ttk.Button(panel, text="Extract", command=self.choose_destination, state="disabled")
-        self.start.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(0, 12))
+        self.start.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(0, 12))
         self.progress = ttk.Progressbar(panel, mode="determinate", maximum=100, value=0)
-        self.progress.grid(row=7, column=0, columnspan=2, sticky="ew")
+        self.progress.grid(row=8, column=0, columnspan=2, sticky="ew")
         self.status = tk.StringVar(value="Select a ROM to begin.")
         self.status_label = ttk.Label(panel, textvariable=self.status, wraplength=460, justify="left")
-        self.status_label.grid(row=8, column=0, columnspan=2, sticky="w", pady=(8, 8))
+        self.status_label.grid(row=9, column=0, columnspan=2, sticky="w", pady=(8, 8))
         self.open_folder = ttk.Button(panel, text="Open output folder", command=self.open_result, state="disabled")
-        self.open_folder.grid(row=9, column=0, columnspan=2, sticky="w")
+        self.open_folder.grid(row=10, column=0, columnspan=2, sticky="w")
         ttk.Label(panel, text="Offline • your ROM is never modified", foreground="#606060").grid(
-            row=10, column=0, columnspan=2, sticky="w", pady=(12, 0))
+            row=11, column=0, columnspan=2, sticky="w", pady=(12, 0))
         panel.bind("<Configure>", lambda e: self.status_label.configure(wraplength=max(200, e.width - 36)))
         self.root.after(60, self.poll)
 
     def _choose_rom_dialog(self):
         return filedialog.askopenfilename(parent=self.root, title="Select a HeartGold or SoulSilver ROM",
-                                           filetypes=[("Nintendo DS ROM", "*.nds"), ("All files", "*")])
+                                           filetypes=[("HGSS ROM / walker firmware", "*.nds *.bin"), ("All files", "*")])
 
     def choose_music_renderer(self):
         if not self.music_enabled.get():
@@ -145,17 +149,20 @@ class ExtractorApp:
         self.browse.configure(state="disabled")
         self.box_check.configure(state="disabled")
         self.music_check.configure(state="disabled")
+        self.ui_check.configure(state="disabled")
         self.open_folder.configure(state="disabled")
         self.status.set("Reading the ROM…")
         self.progress.configure(mode="indeterminate")
         self.progress.start(12)
         # The worker never touches Tk. Main-loop polling keeps the UI responsive.
-        worker = threading.Thread(target=self._worker, args=(self.rom, output, self.box_icons.get(), self.music_renderer if self.music_enabled.get() else None), daemon=False)
+        worker = threading.Thread(target=self._worker, args=(self.rom, output, self.box_icons.get(), self.music_renderer if self.music_enabled.get() else None, self.ui_icons.get()), daemon=False)
         worker.start()
 
-    def _worker(self, rom, output, box_icons, music_renderer):
+    def _worker(self, rom, output, box_icons, music_renderer, ui_icons):
         try:
-            result = extract(rom, output, box_icons=box_icons, music_renderer=music_renderer, progress=lambda *p: self.events.put(("progress", *p)))
+            if rom.suffix.lower()==".bin":
+                result=extract_firmware(rom,output)
+            else:result = extract(rom, output, box_icons=box_icons, music_renderer=music_renderer, ui_icons=ui_icons, progress=lambda *p: self.events.put(("progress", *p)))
         except Exception as exc:
             self.events.put(("error", str(exc) or type(exc).__name__))
         else:
@@ -182,10 +189,14 @@ class ExtractorApp:
                 self.last_output, self.result = values
                 self.finish()
                 self.progress.configure(mode="determinate", maximum=100, value=100)
-                self.status.set(f"Complete! {self.result['species']} species and "
-                                f"{self.result['route_backgrounds']} route backgrounds, {self.result['box_icons']} box icons"
-                                + (" and menu music" if "menu_music" in self.result else "")
-                                + f" saved to:\n{self.last_output}")
+                if "firmware_graphics" in self.result:
+                    self.status.set(f"Complete! {self.result['firmware_graphics']} resident graphics, font and timer metadata saved to:\n{self.last_output}")
+                else:
+                    self.status.set(f"Complete! {self.result['species']} species and "
+                                    f"{self.result['route_backgrounds']} route backgrounds, {self.result['box_icons']} box icons"
+                                    + (f", {self.result['ui_icons']} UI icons" if "ui_icons" in self.result else "")
+                                    + (" and menu music" if "menu_music" in self.result else "")
+                                    + f" saved to:\n{self.last_output}")
                 self.open_folder.configure(state="normal")
         self.root.after(60, self.poll)
 
@@ -195,6 +206,7 @@ class ExtractorApp:
         self.browse.configure(state="normal")
         self.box_check.configure(state="normal")
         self.music_check.configure(state="normal")
+        self.ui_check.configure(state="normal")
         self.start.configure(state="normal" if self.rom is not None else "disabled")
         self.open_folder.configure(state="normal" if self.last_output else "disabled")
 
@@ -254,6 +266,7 @@ def smoke(rom, destination, renderer=None):
     result = [1]
     app.browse.invoke()
     if renderer:app.music_check.invoke()
+    app.ui_check.invoke()
     app.start.invoke()
 
     def check():
@@ -264,6 +277,7 @@ def smoke(rom, destination, renderer=None):
                 and (app.last_output / "manifest.json").is_file()
                 and app.result["species"] == 493 and app.result["route_backgrounds"] == 8
                 and app.result["box_icons"] == 536
+                and app.result.get("ui_icons",0)>0 and (app.last_output/"walker.theme.json").is_file()
                 and (app.last_output/"box"/"008-0.rgba").is_file()
                 and (not renderer or ("menu_music" in app.result and (app.last_output/"music"/"pokewalker-menu.wav").is_file()))
                 and app.open_folder.instate(["!disabled"])):

@@ -1,0 +1,74 @@
+"""Synthetic original pixels and note commands, never retail artwork."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from openwalker_extractor.formats import FormatError,NdsRom
+from openwalker_extractor.hgss import extract
+from openwalker_extractor.ui_theme import (UI_MAP,FIRMWARE_ART,FIRMWARE_SIZE,extract_firmware,
+    checked_overlay_theme,extract_ui_theme,decode_firmware_assets)
+from test_extractor import fake_rom
+
+
+class NativeUiTests(unittest.TestCase):
+    def test_real_data_boundary_native_theme_and_sound_table(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t);rom=p/"fictional.nds";fake_rom(rom,native_ui=True)
+            digest=hashlib.sha256(rom.read_bytes()).digest()
+            with NdsRom(rom) as r:base,overlay=r.overlay(112)
+            theme,scores=checked_overlay_theme(overlay,base)
+            self.assertEqual(len(theme["icons"]),len(UI_MAP))
+            self.assertEqual(theme["icons"]["menu.radar"][:16],"2"+"0"*15)
+            self.assertEqual(len(theme["icons"]["inventory.pokeball"]),64)
+            self.assertEqual(len(scores["scores"]),16)
+            self.assertEqual(scores["scores"]["move"],[120,123,6,2,0,127])
+            changed=bytearray(overlay);changed[UI_MAP[0][1]-base]^=1
+            with self.assertRaises(FormatError):checked_overlay_theme(changed,base)
+            out=p/"theme";result=extract_ui_theme(rom,out)
+            self.assertEqual(result["ui_icons"],len(UI_MAP))
+            self.assertEqual(json.loads((out/"walker.theme.json").read_text()),theme)
+            self.assertTrue((out/"ui/menu.radar.png").is_file())
+            # Complete pack integration, same ready-to-use standalone file.
+            pack=p/"pack"
+            info=extract(rom,pack,png=False,ui_icons=True)
+            self.assertEqual(info["ui_icons"],len(UI_MAP))
+            self.assertEqual(json.loads((pack/"walker.theme.json").read_text()),theme)
+            self.assertEqual(hashlib.sha256(rom.read_bytes()).digest(),digest)
+            core=os.environ.get("OPENWALKER_ROOT")
+            if core and (Path(core)/"tools/ui_theme.py").is_file():
+                compiled=p/"compiled.json"
+                subprocess.run([sys.executable,str(Path(core)/"tools/ui_theme.py"),"compile",str(pack),
+                                "--out",str(compiled)],check=True,capture_output=True)
+                self.assertEqual(json.loads(compiled.read_text()),theme)
+                checked=subprocess.run([sys.executable,str(Path(core)/"tools/sprite_pack.py"),"validate",str(pack)],
+                                       check=True,capture_output=True,text=True)
+                self.assertEqual(json.loads(checked.stdout)["ui_icons"],len(UI_MAP))
+
+    def test_firmware_known_hash_gating_and_complete_resident_assets(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);src=root/"synthetic.bin";data=bytearray(FIRMWARE_SIZE)
+            for _,offset,w,h,planes in FIRMWARE_ART:data[offset]=1
+            src.write_bytes(data)
+            assets,periods=decode_firmware_assets(bytes(data))
+            self.assertEqual(len(assets),7);self.assertEqual(len(periods),42)
+            self.assertEqual(assets["walker"][0],"2")
+            self.assertEqual(assets["font"][0],"3")
+            with self.assertRaisesRegex(FormatError,"Unknown firmware"):
+                extract_firmware(src,root/"rejected")
+            self.assertFalse((root/"rejected").exists())
+            # Internal synthetic fixture only; production still requires the
+            # known retail hash and never accepts arbitrary binaries.
+            with patch("openwalker_extractor.ui_theme.FIRMWARE_SHA256",hashlib.sha256(data).hexdigest()):
+                info=extract_firmware(src,root/"assets")
+                self.assertEqual(info["firmware_graphics"],6)
+                self.assertEqual(len(list((root/"assets").glob("*.png"))),7)
+            self.assertEqual(src.read_bytes(),data)
+
+
+if __name__=="__main__":unittest.main()

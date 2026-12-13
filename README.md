@@ -269,3 +269,54 @@ PSG sequence in a synthetic SDAT/ROM, checks nonzero audio and the loop
 markers, and feeds the final WAV to the actual OpenWalker host importer.
 Real HGSS ROM rendering and the future picker playback remain to be
 verified. Do not publish a user's extracted soundtrack.
+
+## Optional native walker interface theme and firmware assets
+
+In addition to creature graphics and routes, US HeartGold/SoulSilver's
+overlay 112 contains the native interface graphics and the 16 sound
+sequences that the DS sends to the walker's EEPROM. This is verified by
+the game's asset transfer routine (function `ov112_021E7DFC`, including
+the sound-directory builder `ov112_021F0D48`) and the
+[firmware's EEPROM resource layout](https://github.com/lumirth/pw/blob/6dc7bc09950078fa3fe0dffa4dae34e9549a99da/include/resources.h).
+No physical walker or firmware dump is necessary for these assets.
+
+Select **Include original walker UI icons (US HGSS)** when extracting, or:
+
+```sh
+python3 -m openwalker_extractor /path/to/HeartGold.nds --ui-icons --out new-pack
+python3 -m openwalker_extractor /path/to/HeartGold.nds --ui-theme-only --out new-theme
+```
+
+This exports 27 verified individually named native UI icons, with editable
+TXT/PNG files in `ui/`, an optional `ui` manifest section, and a ready-to-use
+`walker.theme.json` for OpenWalker. Icons are fitted to its current slot sizes
+when required; unmapped slots use OpenWalker's original defaults. Other
+regions or changed overlay pointers are rejected rather than guessing:
+uncheck the optional mode to extract the original regular sprite pack.
+`native-sound-scores.json` contains the 16 original duration/pitch sequences
+for future native sound synthesis. These are raw score records, **not**
+playable audio files or currently supported sound replacements. The local
+theme JSON contains only the mapped visual icons, not personal data or game
+behavior.
+
+The optional separate mode for a **lawfully obtained local original
+Pokéwalker firmware image** supports the verified 48 KiB revision documented
+by [lumirth/pw](https://github.com/lumirth/pw/blob/6dc7bc09950078fa3fe0dffa4dae34e9549a99da/config/artwork.json).
+Select the firmware `.bin` in the GUI, or run:
+
+```sh
+python3 -m openwalker_extractor /path/to/walker-firmware.bin --firmware-assets --out native-assets
+```
+
+This verifies the known firmware SHA-256, extracts six resident images and
+font sheet to editable TXT/PNG, and exports the native timer compare counts
+for future sound synthesis. The resident startup/connect graphics and font
+are distinct from the sent EEPROM menu graphics; not all have equivalents
+in OpenWalker's current renderer. This output is authoring/reference data,
+not automatically applied as a theme. No hardware dumping, flashing or
+firmware acquisition is provided. Unknown firmware is refused.
+
+These additional paths are tested on artificial generated image bitplanes,
+score records and a synthetic overlay/ROM; the exact real HGSS ROM and
+firmware input tests remain to be performed by the user. No proprietary
+graphics, soundtrack, firmware or data are distributed by the extractor.

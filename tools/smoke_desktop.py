@@ -19,7 +19,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         parent = Path(folder)
         rom = parent / "fictional ROM.nds"
-        fake_rom(rom,music_sdat=synthetic_sdat() if renderer else None)
+        fake_rom(rom,music_sdat=synthetic_sdat() if renderer else None,native_ui=True)
         sha = hashlib.sha256(rom.read_bytes()).hexdigest()
         existing = parent / "OpenWalker-sprites"
         existing.mkdir()
@@ -39,6 +39,8 @@ def main():
         assert (pack / "large/000-0.png").is_file()
         assert (pack / "small/001-1.png").is_file()
         assert (pack / "routes/background-1.png").is_file()
+        assert info["ui_icons"]==27 and (pack/"walker.theme.json").is_file()
+        assert (pack/"ui/menu.radar.png").is_file()
         assert (pack / "box/008-0.rgba").is_file() and (pack / "box/546-1.png").is_file()
         if renderer:
             assert info["menu_music"]["loop_end"]>info["menu_music"]["loop_start"]

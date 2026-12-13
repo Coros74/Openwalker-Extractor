@@ -93,10 +93,25 @@ def fake_box_member(index):
     return nitro_resource(b"RGCN",b"RAHC",struct.pack("<HH5I",0xffff,0xffff,3,0x10,0,1024,24)+raw)
 
 
-def fake_rom(path,with_box=True,music_sdat=None):
+def fake_rom(path,with_box=True,music_sdat=None,native_ui=False):
     large = fake_narc([fake_member(i, 64, 48) for i in range(664)])
     small = fake_narc([fake_member(i, 32, 24) for i in range(540)])
     overlay, _ = fake_overlay()
+    if native_ui:
+        from openwalker_extractor.ui_theme import UI_MAP,SCORE_POINTERS,BASE as THEME_BASE
+        raw=bytearray(0x1B000)
+        raw[:len(overlay)]=overlay
+        for index,(_,literal,source,w,h,_,_,_) in enumerate(UI_MAP):
+            struct.pack_into("<I",raw,literal-THEME_BASE,source)
+            size=w*h//4
+            raw[source-THEME_BASE:source-THEME_BASE+size]=bytes([1,2])+bytes(size-2)
+        struct.pack_into("<I",raw,0x021F0DB8-THEME_BASE,0x021FF2CC)
+        struct.pack_into("<I",raw,0x021F0DBC-THEME_BASE,0x021FF244)
+        raw[0x021FF2CC-THEME_BASE:0x021FF2CC-THEME_BASE+16]=bytes([6]*16)
+        for i,source in enumerate(SCORE_POINTERS):
+            struct.pack_into("<I",raw,0x021FF244-THEME_BASE+4*i,source)
+            raw[source-THEME_BASE:source-THEME_BASE+6]=bytes((120,123,6,i,0,127))
+        overlay=bytes(raw)
     # Walker files 0/1, optional PC box archive 2, overlay last.
     def directory(name, child):
         return bytes([0x80 | len(name)]) + name + struct.pack("<H", child)

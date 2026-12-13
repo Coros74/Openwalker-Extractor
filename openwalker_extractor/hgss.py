@@ -15,6 +15,7 @@ from collections.abc import Callable
 from .formats import FormatError, NdsRom, checked_slice, narc, lz10
 from .box_icons import read_box_icons
 from .music import render_menu_music, WAV_NAME
+from .ui_theme import write_theme
 
 LARGE_PATH = "a/2/5/6"
 SMALL_PATH = "a/2/4/8"
@@ -188,7 +189,7 @@ def read_game(rom_path: Path):
 
 
 def extract(rom_path: Path, output: Path, *, png: bool = True, box_icons: bool = True,
-            progress: Callable[[str, int, int], None] | None = None, music_renderer: Path | None = None) -> dict:
+            progress: Callable[[str, int, int], None] | None = None, music_renderer: Path | None = None, ui_icons: bool = False) -> dict:
     output = Path(output).expanduser().resolve()
     if output.exists():
         raise FormatError(f"Output directory already exists: {output}")
@@ -201,7 +202,7 @@ def extract(rom_path: Path, output: Path, *, png: bool = True, box_icons: bool =
     report("Reading the ROM", 0, 0)
     metadata, large, small, pairs, routes = read_game(rom_path)
     icons=read_box_icons(rom_path) if box_icons else {}
-    total = 2 * (len(large) + SMALL_COUNT) + len(routes) + 1 + len(icons) + int(music_renderer is not None)
+    total = 2 * (len(large) + SMALL_COUNT) + len(routes) + 1 + len(icons) + int(music_renderer is not None) + int(ui_icons)
     completed = 0
     records = indices(pairs)
     # Validate and decode all specified large and small archive members before
@@ -262,6 +263,12 @@ def extract(rom_path: Path, output: Path, *, png: bool = True, box_icons: bool =
             report("Rendering optional menu music",completed,total)
             (stage/"music").mkdir()
             metadata["menu_music"]=render_menu_music(rom_path,stage/"music"/WAV_NAME,music_renderer)
+            completed+=1
+        if ui_icons:
+            report("Extracting native UI icons",completed,total)
+            manifest["ui"]=write_theme(stage,rom_path,png=png)
+            metadata["ui_icons"]=len(manifest["ui"])
+            metadata["native_sound_scores"]=16
             completed+=1
         report("Creating sprite manifest", completed, total)
         _write_json(stage / "manifest.json", manifest)
