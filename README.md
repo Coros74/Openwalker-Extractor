@@ -227,8 +227,8 @@ and [sequence constants](https://github.com/pret/pokeheartgold/blob/1d3ed07c1eb4
 The music is separate from the handheld's beeps. It is sequenced music, not
 a ready-made audio file.
 
-Use the optional [DualRip CLI](https://github.com/TetraSsky/DualRip/releases)
-obtained separately from its own project. This renderer is **not** bundled
+Use the optional [DualRip CLI v2.3.3](https://github.com/TetraSsky/DualRip/releases/tag/v2.3.3)
+obtained separately from its own project (Windows: DualRip-cli.exe; Linux: DualRip-cli-linux). This renderer is **not** bundled
 or downloaded by the Extractor. In the graphical Extractor, tick
 **Include original menu music** and select the installed `DualRip-cli`
 executable (`.exe` on Windows). Then select the ROM and extract as normal.
@@ -258,7 +258,10 @@ sprite extraction is unchanged. An invalid archive, renderer failure, or
 missing loop leaves no partially published pack. Neither the renderer nor
 copyrighted audio is shipped in Extractor packages.
 
-Tested with DualRip 3.0.0 source revision
+The published DualRip v2.3.3 source revision
+[320600e1502bf335174c1ab8457e6d84cffb4551](https://github.com/TetraSsky/DualRip/tree/320600e1502bf335174c1ab8457e6d84cffb4551)
+and the newer 3.0.0 source revision both rendered the original artificial
+fixture into byte-identical PCM WAV files. CI pins the 3.0.0 source revision
 [258ea6346ec6fa3a7005b7dd091f595abf258a57](https://github.com/TetraSsky/DualRip/tree/258ea6346ec6fa3a7005b7dd091f595abf258a57)
 (MIT; its credits identify the upstream FeOS/NCSF engine). CI uses the actual
 pinned source only as a test executable, renders an artificial original
