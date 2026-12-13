@@ -39,7 +39,11 @@ def main():
         assert (pack / "large/000-0.png").is_file()
         assert (pack / "small/001-1.png").is_file()
         assert (pack / "routes/background-1.png").is_file()
-        assert info["ui_icons"]==27 and (pack/"walker.theme.json").is_file()
+        assert info["ui_icons"]==35 and (pack/"walker.theme.json").is_file()
+        icons=json.loads((pack/"walker.theme.json").read_text())["icons"]
+        for name in ("item","watts-50","watts-20","watts-10","bored","reserved","join"):
+            assert len(icons["feeling."+name])==24*16
+        assert len(icons["peer.note-full"])==8*8
         assert (pack/"ui/menu.radar.png").is_file()
         assert (pack / "box/008-0.rgba").is_file() and (pack / "box/546-1.png").is_file()
         if renderer:
