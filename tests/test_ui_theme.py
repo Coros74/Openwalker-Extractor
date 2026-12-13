@@ -26,6 +26,13 @@ class NativeUiTests(unittest.TestCase):
             self.assertEqual(len(theme["icons"]),len(UI_MAP))
             self.assertEqual(theme["icons"]["menu.radar"][:16],"2"+"0"*15)
             self.assertEqual(len(theme["icons"]["inventory.pokeball"]),64)
+            self.assertEqual(len(theme["icons"]["inventory.item"]),64)
+            # Synthetic one-pixel strokes are lost when reduced to 3x5,
+            # but remain in the actual 8x8 slot the new app draws.
+            self.assertEqual(theme["icons"]["peer.note"],"."*15)
+            self.assertEqual(theme["icons"]["peer.note-full"],"2"+"."*7+"1"+"."*55)
+            for event in ("item","watts-50","watts-20","watts-10","bored","reserved","join"):
+                self.assertEqual(theme["icons"][f"feeling.{event}"],"2"+"0"*23+"1"+"0"*359)
             self.assertEqual(len(scores["scores"]),16)
             self.assertEqual(scores["scores"]["move"],[120,123,6,2,0,127])
             changed=bytearray(overlay);changed[UI_MAP[0][1]-base]^=1

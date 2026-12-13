@@ -287,7 +287,7 @@ python3 -m openwalker_extractor /path/to/HeartGold.nds --ui-icons --out new-pack
 python3 -m openwalker_extractor /path/to/HeartGold.nds --ui-theme-only --out new-theme
 ```
 
-This exports 27 verified individually named native UI icons, with editable
+This exports 35 verified named icon slots, including seven full-size home speech bubbles and the peer musical note, with editable
 TXT/PNG files in `ui/`, an optional `ui` manifest section, and a ready-to-use
 `walker.theme.json` for OpenWalker. Icons are fitted to its current slot sizes
 when required; unmapped slots use OpenWalker's original defaults. Other
@@ -295,7 +295,7 @@ regions or changed overlay pointers are rejected rather than guessing:
 uncheck the optional mode to extract the original regular sprite pack.
 `native-sound-scores.json` contains the 16 original duration/pitch sequences
 for the native sound theme player in current OpenWalker builds. Select this
-file directly via Android Theme → Import sound theme JSON, copy it beside
+file directly via Android Settings gear → Import sound effects (native-sound-scores.json), copy it beside
 the 3DS walker profile, or pass it to desktop OpenWalker with
 `--sound-theme FILE`. No additional conversion or firmware dump is required.
 These are raw score records synthesized by OpenWalker, not ordinary audio

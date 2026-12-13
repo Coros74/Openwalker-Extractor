@@ -29,6 +29,14 @@ UI_MAP=(
  ("inventory.cursor",0x021E8218,0x021F5698,8,8,8,8,True),
  ("status.battery-low",0x021E8278,0x021F56A8,8,8,8,8,False),
  ("home.watts",0x021E8208,0x021F5998,16,16,6,9,True),
+ # Each native home feeling is a full 24x16 EEPROM raster.
+ ("feeling.item",0x021E8B54,0x021F5E78,24,16,24,16,False),
+ ("feeling.watts-50",0x021E8B58,0x021F5ED8,24,16,24,16,False),
+ ("feeling.watts-20",0x021E8B5C,0x021F5F38,24,16,24,16,False),
+ ("feeling.watts-10",0x021E8B60,0x021F5F98,24,16,24,16,False),
+ ("feeling.bored",0x021E8B64,0x021F5FF8,24,16,24,16,False),
+ ("feeling.reserved",0x021E8B68,0x021F6118,24,16,24,16,False),
+ ("feeling.join",0x021E8B6C,0x021F60B8,24,16,24,16,False),
  ("dowsing.grass",0x021E82B0,0x021F5C58,16,16,16,16,True),
  ("dowsing.grass-empty",0x021E82B8,0x021F59D8,16,16,16,16,True),
  ("dowsing.cursor",0x021E820C,0x021F56C8,8,8,5,6,True),
@@ -41,7 +49,11 @@ UI_MAP=(
  ("item.generic",0x021E8704,0x021F67D8,32,24,12,12,True),
  ("navigation.left",0x021E823C,0x021F5898,8,16,3,5,True),
  ("navigation.right",0x021E8240,0x021F58D8,8,16,3,5,True),
+ # Keep the old small slot for compatibility and export all native pixels
+ # for the current renderer, where nearest-neighbour reduction can erase
+ # thin stems or flags.
  ("peer.note",0x021E875C,0x021F5658,8,8,3,5,True),
+ ("peer.note-full",0x021E875C,0x021F5658,8,8,8,8,True),
  ("settings.volume-off",0x021E8744,0x021F5D58,24,16,24,16,False),
  ("settings.volume-low",0x021E8734,0x021F5DB8,24,16,24,16,False),
  ("settings.volume-high",0x021E873C,0x021F6058,24,16,24,16,False),
