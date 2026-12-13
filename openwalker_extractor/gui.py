@@ -42,7 +42,7 @@ class ExtractorApp:
         self.error = None
         self.result = None
         root.title("OpenWalker Extractor")
-        root.minsize(480, 290)
+        root.minsize(480, 320)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.columnconfigure(0, weight=1)
         root.rowconfigure(0, weight=1)
@@ -60,17 +60,20 @@ class ExtractorApp:
         self.path_entry.grid(row=3, column=0, sticky="ew", pady=(4, 12))
         self.browse = ttk.Button(panel, text="Browse…", command=self.choose_rom)
         self.browse.grid(row=3, column=1, sticky="e", padx=(8, 0), pady=(4, 12))
+        self.box_icons=tk.BooleanVar(value=True)
+        self.box_check=ttk.Checkbutton(panel,text="Include full-color PC box icons",variable=self.box_icons)
+        self.box_check.grid(row=4,column=0,columnspan=2,sticky="w",pady=(0,8))
         self.start = ttk.Button(panel, text="Extract", command=self.choose_destination, state="disabled")
-        self.start.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(0, 12))
+        self.start.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(0, 12))
         self.progress = ttk.Progressbar(panel, mode="determinate", maximum=100, value=0)
-        self.progress.grid(row=5, column=0, columnspan=2, sticky="ew")
+        self.progress.grid(row=6, column=0, columnspan=2, sticky="ew")
         self.status = tk.StringVar(value="Select a ROM to begin.")
         self.status_label = ttk.Label(panel, textvariable=self.status, wraplength=460, justify="left")
-        self.status_label.grid(row=6, column=0, columnspan=2, sticky="w", pady=(8, 8))
+        self.status_label.grid(row=7, column=0, columnspan=2, sticky="w", pady=(8, 8))
         self.open_folder = ttk.Button(panel, text="Open output folder", command=self.open_result, state="disabled")
-        self.open_folder.grid(row=7, column=0, columnspan=2, sticky="w")
+        self.open_folder.grid(row=8, column=0, columnspan=2, sticky="w")
         ttk.Label(panel, text="Offline • your ROM is never modified", foreground="#606060").grid(
-            row=8, column=0, columnspan=2, sticky="w", pady=(12, 0))
+            row=9, column=0, columnspan=2, sticky="w", pady=(12, 0))
         panel.bind("<Configure>", lambda e: self.status_label.configure(wraplength=max(200, e.width - 36)))
         self.root.after(60, self.poll)
 
@@ -119,17 +122,18 @@ class ExtractorApp:
         self.result = None
         self.start.configure(state="disabled")
         self.browse.configure(state="disabled")
+        self.box_check.configure(state="disabled")
         self.open_folder.configure(state="disabled")
         self.status.set("Reading the ROM…")
         self.progress.configure(mode="indeterminate")
         self.progress.start(12)
         # The worker never touches Tk. Main-loop polling keeps the UI responsive.
-        worker = threading.Thread(target=self._worker, args=(self.rom, output), daemon=False)
+        worker = threading.Thread(target=self._worker, args=(self.rom, output, self.box_icons.get()), daemon=False)
         worker.start()
 
-    def _worker(self, rom, output):
+    def _worker(self, rom, output, box_icons):
         try:
-            result = extract(rom, output, progress=lambda *p: self.events.put(("progress", *p)))
+            result = extract(rom, output, box_icons=box_icons, progress=lambda *p: self.events.put(("progress", *p)))
         except Exception as exc:
             self.events.put(("error", str(exc) or type(exc).__name__))
         else:
@@ -157,7 +161,7 @@ class ExtractorApp:
                 self.finish()
                 self.progress.configure(mode="determinate", maximum=100, value=100)
                 self.status.set(f"Complete! {self.result['species']} species and "
-                                f"{self.result['route_backgrounds']} route backgrounds saved to:\n{self.last_output}")
+                                f"{self.result['route_backgrounds']} route backgrounds, {self.result['box_icons']} box icons saved to:\n{self.last_output}")
                 self.open_folder.configure(state="normal")
         self.root.after(60, self.poll)
 
@@ -165,6 +169,7 @@ class ExtractorApp:
         self.busy = False
         self.progress.stop()
         self.browse.configure(state="normal")
+        self.box_check.configure(state="normal")
         self.start.configure(state="normal" if self.rom is not None else "disabled")
         self.open_folder.configure(state="normal" if self.last_output else "disabled")
 
@@ -231,6 +236,8 @@ def smoke(rom, destination):
         if (app.result is not None and app.error is None and app.last_output is not None
                 and (app.last_output / "manifest.json").is_file()
                 and app.result["species"] == 493 and app.result["route_backgrounds"] == 8
+                and app.result["box_icons"] == 536
+                and (app.last_output/"box"/"008-0.rgba").is_file()
                 and app.open_folder.instate(["!disabled"])):
             result[0] = 0
         # A file-based diagnostic works for Windows windowed executables

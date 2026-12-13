@@ -11,6 +11,7 @@ import unittest
 import zlib
 
 from openwalker_extractor.formats import FormatError, NdsRom, blz, lz10, narc
+from openwalker_extractor.box_icons import MEMBER_BANK, BOX_COUNT, colors, decode_icon
 from openwalker_extractor.hgss import decode_frame, decode_pair, extract, gender_table, indices, route_table, read_game
 
 BASE = 0x021E5900
@@ -67,35 +68,65 @@ def fake_overlay():
     return bytes(raw), pairs
 
 
-def fake_rom(path):
+def nitro_resource(magic,tag,payload):
+    sec=tag+struct.pack("<I",8+len(payload))+payload
+    return struct.pack("<4sHHIHH",magic,0xFEFF,0x0101,16+len(sec),16,1)+sec
+
+
+def fake_palette():
+    # Distinct synthetic banks; index zero deliberately nonzero to test alpha.
+    words=[0]*256
+    for bank,primary in enumerate((31,31<<5,31<<10)):
+        words[bank*16]=0x7fff
+        words[bank*16+1]=primary
+        words[bank*16+2]=0x7fff
+        words[bank*16+3]=0x001f|0x7c00
+    return nitro_resource(b"RLCN",b"TTLP",struct.pack("<4I",3,0,512,16)+struct.pack("<256H",*words))
+
+
+def fake_box_member(index):
+    raw=bytearray(1024)
+    raw[0]=0x21
+    raw[32]=0x01  # next tile horizontally
+    raw[128]=0x02 # next row of tiles
+    raw[512]=0x03 # second frame
+    return nitro_resource(b"RGCN",b"RAHC",struct.pack("<HH5I",0xffff,0xffff,3,0x10,0,1024,24)+raw)
+
+
+def fake_rom(path,with_box=True):
     large = fake_narc([fake_member(i, 64, 48) for i in range(664)])
     small = fake_narc([fake_member(i, 32, 24) for i in range(540)])
     overlay, _ = fake_overlay()
-    # Root /a/2/{4,5} folders; leaf 4/8 is FAT file 0 and 5/6 is 1.
+    # Walker files 0/1, optional PC box archive 2, overlay last.
     def directory(name, child):
         return bytes([0x80 | len(name)]) + name + struct.pack("<H", child)
 
-    subtables = [directory(b"a", 0xF001), directory(b"2", 0xF002),
-                 directory(b"4", 0xF003)+directory(b"5", 0xF004), b"\x018", b"\x016"]
-    offsets = [40]
-    for st in subtables[:-1]:
-        offsets.append(offsets[-1]+len(st)+1)
-    fnt = b"".join(struct.pack("<IHH", offsets[i], 1 if i==4 else 0,
-                              5 if i==0 else (0xF000 if i==1 else 0xF001 if i==2 else 0xF002))
-                   for i in range(5)) + b"".join(st+b"\0" for st in subtables)
-    rom = bytearray(0x200)
-    rom[0x0C:0x10] = b"IPKE"
-    fnt_offset = len(rom)
-    rom.extend(fnt)
-    fat_offset = len(rom)
-    rom.extend(bytes(24))
-    overlay_offset = len(rom)
-    rom.extend(struct.pack("<8I", 112, BASE, len(overlay), 0, 0, 0, 2, 0))
-    for i, member in enumerate((small, large, overlay)):
-        start = len(rom)
-        rom.extend(member)
-        struct.pack_into("<II", rom, fat_offset+i*8, start, len(rom))
-    struct.pack_into("<6I", rom, 0x40, fnt_offset, len(fnt), fat_offset, 24, overlay_offset, 32)
+    subtables = [directory(b"a",0xF001),
+                 directory(b"2",0xF002)+(directory(b"0",0xF005) if with_box else b""),
+                 directory(b"4",0xF003)+directory(b"5",0xF004),b"\x018",b"\x016"]
+    file_ids=[0,0,0,0,1]
+    parents=[0,0xF000,0xF001,0xF002,0xF002]
+    members=[small,large]
+    if with_box:
+        subtables.extend([directory(b"2",0xF006),b"\x010"])
+        file_ids.extend([0,2])
+        parents.extend([0xF001,0xF005])
+        members.append(fake_narc([fake_palette()]+[fake_box_member(i) for i in range(1,BOX_COUNT)]))
+    overlay_id=len(members)
+    members.append(overlay)
+    offsets=[len(subtables)*8]
+    for st in subtables[:-1]:offsets.append(offsets[-1]+len(st)+1)
+    parents[0]=len(subtables)
+    fnt=b"".join(struct.pack("<IHH",off,fid,parent) for off,fid,parent in zip(offsets,file_ids,parents))+b"".join(st+b"\0" for st in subtables)
+    rom=bytearray(0x200)
+    rom[0x0C:0x10]=b"IPKE"
+    fnt_offset=len(rom);rom.extend(fnt)
+    fat_offset=len(rom);fat_size=len(members)*8;rom.extend(bytes(fat_size))
+    overlay_offset=len(rom);rom.extend(struct.pack("<8I",112,BASE,len(overlay),0,0,0,overlay_id,0))
+    for i,member in enumerate(members):
+        start=len(rom);rom.extend(member)
+        struct.pack_into("<II",rom,fat_offset+i*8,start,len(rom))
+    struct.pack_into("<6I",rom,0x40,fnt_offset,len(fnt),fat_offset,fat_size,overlay_offset,32)
     path.write_bytes(rom)
 
 
@@ -133,6 +164,19 @@ class FormatsTests(unittest.TestCase):
         pair = decode_pair(literal_lz(raw + bytes(4)), 2, 8)
         self.assertEqual(pair, (frame, bytes(16)))
 
+    def test_box_tile_order_palette_and_forms(self):
+        p=colors(fake_palette())
+        self.assertEqual(len(MEMBER_BANK),536)
+        self.assertEqual([MEMBER_BANK[i] for i in (8,32,503,507,533,534,536,541,546)],[1,2,0,0,0,1,1,1,0])
+        frames=decode_icon(fake_box_member(32),p[2])
+        self.assertEqual(frames[0][:12],bytes((0,0,255,255,255,255,255,255,0,0,0,0)))
+        self.assertEqual(frames[0][8*4:9*4],bytes((0,0,255,255)))
+        self.assertEqual(frames[0][8*32*4:8*32*4+4],bytes((255,255,255,255)))
+        self.assertEqual(frames[1][:4],bytes((255,0,255,255)))
+        for corrupted in (fake_box_member(1)[:-1],bytes(1072)):
+            with self.assertRaises(FormatError):decode_icon(corrupted,p[0])
+        with self.assertRaises(FormatError):colors(fake_palette()[:-1])
+
     def test_lookup_and_forms(self):
         ov, pairs = fake_overlay()
         self.assertEqual(gender_table(ov), (0x200, pairs))
@@ -161,6 +205,7 @@ class IntegrationTests(unittest.TestCase):
             with NdsRom(source) as rom:
                 self.assertEqual(rom.file_id("a/2/5/6"), 1)
                 self.assertEqual(rom.file_id("a/2/4/8"), 0)
+                self.assertEqual(rom.file_id("a/0/2/0"),2)
                 self.assertEqual(rom.overlay(112)[0], BASE)
                 with self.assertRaises(FormatError):
                     rom.file_at("a/2/5/9")
@@ -176,6 +221,17 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual({x["species"] for x in pack["entries"]}, set(range(1, 494)))
             female = next(x for x in pack["entries"] if x["species"] == 3 and x.get("gender") == 1)
             self.assertEqual(female["large"], ["large/493-0.txt", "large/493-1.txt"])
+            self.assertEqual(female["box"],["box/010-0.rgba","box/010-1.rgba"])
+            form=next(x for x in pack["entries"] if x["species"]==201 and x.get("form")==27)
+            self.assertEqual(form["box"],["box/533-0.rgba","box/533-1.rgba"])
+            self.assertEqual(len(list((out/"box").glob("*.rgba"))),536*2)
+            rgba=(out/female["box"][0]).read_text().splitlines()
+            self.assertEqual((len(rgba),len(rgba[0])),(32,256))
+            png=(out/female["box"][0]).with_suffix(".png").read_bytes()
+            self.assertEqual(struct.unpack_from(">II",png,16),(32,32))
+            self.assertEqual(png[25],6)
+            size=struct.unpack_from(">I",png,33)[0]
+            self.assertEqual(zlib.decompress(png[41:41+size])[:129],b"\0"+bytes.fromhex(rgba[0]))
             rows = (out/female["large"][0]).read_text().splitlines()
             self.assertEqual((len(rows[0]), len(rows)), (64, 48))
             # Every row in the indexed art must match the corresponding PNG.
@@ -208,6 +264,24 @@ class IntegrationTests(unittest.TestCase):
                 self.assertEqual(session["companion"]["art"]["large"][0], "".join(rows))
                 self.assertEqual(len(session["encounters"][2]["art"]["large"][0]), 3072)
                 self.assertEqual(len(session["route"]["art"]), 768)
+                self.assertNotIn("box",session["companion"]["art"])
+                if (core/"tools/box_art.py").exists():
+                    check=subprocess.run([sys.executable,str(core/"tools/sprite_pack.py"),"validate",str(out)],check=True,capture_output=True,text=True)
+                    self.assertEqual(json.loads(check.stdout)["box_entries"],len(pack["entries"]))
+                    install=tmp/"installed"
+                    subprocess.run([sys.executable,str(core/"tools/sprite_pack.py"),"import",str(out),"--out",str(install)],check=True,capture_output=True,text=True)
+                    self.assertEqual((install/female["box"][0]).read_bytes(),(out/female["box"][0]).read_bytes())
+
+    def test_old_layout_optional_walker_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp=Path(tmp)
+            src=tmp/"fixture.nds"
+            fake_rom(src,with_box=False)
+            with self.assertRaises(FormatError):extract(src,tmp/"must-fail")
+            self.assertFalse((tmp/"must-fail").exists())
+            info=extract(src,tmp/"walker-only",png=False,box_icons=False)
+            self.assertEqual(info["box_icons"],0)
+            self.assertNotIn("box",json.loads((tmp/"walker-only"/"manifest.json").read_text())["entries"][0])
 
     def test_bad_rom_leaves_no_output(self):
         with tempfile.TemporaryDirectory() as tmp:

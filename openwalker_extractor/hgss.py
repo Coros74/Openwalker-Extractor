@@ -13,6 +13,7 @@ import tempfile
 import zlib
 from collections.abc import Callable
 from .formats import FormatError, NdsRom, checked_slice, narc, lz10
+from .box_icons import read_box_icons
 
 LARGE_PATH = "a/2/5/6"
 SMALL_PATH = "a/2/4/8"
@@ -154,6 +155,18 @@ def write_frame(path: Path, pixels: bytes, width: int, height: int, png: bool) -
             _png_chunk(b"IEND", b""))
 
 
+def write_box_frame(path: Path,pixels: bytes,png: bool) -> None:
+    if len(pixels)!=32*32*4:
+        raise FormatError("Invalid box RGBA frame")
+    rows=[pixels[y*128:(y+1)*128].hex() for y in range(32)]
+    path.write_text("\n".join(rows)+"\n",encoding="ascii",newline="\n")
+    if png:
+        scanlines=b"".join(b"\0"+pixels[y*128:(y+1)*128] for y in range(32))
+        ihdr=struct.pack(">IIBBBBB",32,32,8,6,0,0,0)
+        path.with_suffix(".png").write_bytes(b"\x89PNG\r\n\x1a\n"+
+            _png_chunk(b"IHDR",ihdr)+_png_chunk(b"IDAT",zlib.compress(scanlines,9))+_png_chunk(b"IEND",b""))
+
+
 def _write_json(path: Path, obj: dict) -> None:
     path.write_text(json.dumps(obj, indent=2, ensure_ascii=True) + "\n", encoding="ascii", newline="\n")
 
@@ -173,7 +186,7 @@ def read_game(rom_path: Path):
     return metadata, large, small, pairs, routes
 
 
-def extract(rom_path: Path, output: Path, *, png: bool = True,
+def extract(rom_path: Path, output: Path, *, png: bool = True, box_icons: bool = True,
             progress: Callable[[str, int, int], None] | None = None) -> dict:
     output = Path(output).expanduser().resolve()
     if output.exists():
@@ -186,7 +199,8 @@ def extract(rom_path: Path, output: Path, *, png: bool = True,
 
     report("Reading the ROM", 0, 0)
     metadata, large, small, pairs, routes = read_game(rom_path)
-    total = 2 * (len(large) + SMALL_COUNT) + len(routes) + 1
+    icons=read_box_icons(rom_path) if box_icons else {}
+    total = 2 * (len(large) + SMALL_COUNT) + len(routes) + 1 + len(icons)
     completed = 0
     records = indices(pairs)
     # Validate and decode all specified large and small archive members before
@@ -204,6 +218,8 @@ def extract(rom_path: Path, output: Path, *, png: bool = True,
     if any(not 0 <= r["large_index"] < len(frames_large) or
            not 0 <= r["small_index"] < len(frames_small) for r in records):
         raise FormatError("Sprite lookup references nonexistent archive member")
+    if box_icons and any(r["small_index"]+7 not in icons for r in records):
+        raise FormatError("PC box lookup references an unknown native icon")
     stage = Path(tempfile.mkdtemp(prefix=f".{output.name}.tmp-", dir=output.parent))
     try:
         (stage / "large").mkdir()
@@ -218,11 +234,21 @@ def extract(rom_path: Path, output: Path, *, png: bool = True,
                 completed += 1
                 if completed % 32 == 0:
                     report(phase, completed, total)
+        if icons:
+            (stage/"box").mkdir()
+            report("Writing PC box icons",completed,total)
+            for index,pair in icons.items():
+                for frame,pixels in enumerate(pair):
+                    write_box_frame(stage/"box"/f"{index:03d}-{frame}.rgba",pixels,png)
+                completed+=1
+                if completed%32==0: report("Writing PC box icons",completed,total)
         manifest = {"schema": 1, "species_namespace": "national", "entries": []}
         for record in records:
             entry = {k: record[k] for k in ("species", "form", "gender") if k in record}
             for kind in ("large", "small"):
                 entry[kind] = [f"{kind}/{record[kind + '_index']:03d}-{f}.txt" for f in range(2)]
+            if icons:
+                entry["box"]=[f"box/{record['small_index']+7:03d}-{f}.rgba" for f in range(2)]
             manifest["entries"].append(entry)
         backgrounds = {}
         report("Writing route backgrounds", completed, total)
@@ -235,7 +261,7 @@ def extract(rom_path: Path, output: Path, *, png: bool = True,
         _write_json(stage / "manifest.json", manifest)
         _write_json(stage / "route-backgrounds.json", {"schema": 1, "catalog": "hgss", "backgrounds": backgrounds})
         _write_json(stage / "extraction-info.json", {"schema": 1, **metadata,
-                    "species": SPECIES_COUNT, "sprite_entries": len(records), "route_backgrounds": len(routes)})
+                    "species": SPECIES_COUNT, "sprite_entries": len(records), "route_backgrounds": len(routes), "box_icons":len(icons)})
         if output.exists():
             raise FormatError("Output directory appeared during extraction; refusing to replace it")
         stage.rename(output)
@@ -243,4 +269,4 @@ def extract(rom_path: Path, output: Path, *, png: bool = True,
         if stage.exists():
             shutil.rmtree(stage)
     report("Complete", total, total)
-    return {**metadata, "species": SPECIES_COUNT, "sprite_entries": len(records), "route_backgrounds": len(routes)}
+    return {**metadata, "species": SPECIES_COUNT, "sprite_entries": len(records), "route_backgrounds": len(routes), "box_icons":len(icons)}

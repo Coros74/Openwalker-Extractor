@@ -75,20 +75,27 @@ The output directory must not already exist, and its parent directory must
 exist. The extractor refuses to overwrite files and validates the relevant
 inputs before generating the pack. `--inspect` reads archive/table metadata
 without writing anything. Use `--no-png` if you only want the exact indexed
-text frames and manifest.
+text frames and manifest. PC-box icon extraction is included by default;
+uncheck **Include full-color PC box icons** in the GUI or pass
+`--no-box-icons` in the CLI for the original walker-only output.
 
 ## Output
 
 - `manifest.json`: OpenWalker [schema-1 sprite pack](https://github.com/Coros74/Openwalker/blob/main/docs/session-format.md),
   with National Pokédex species IDs 1–493, female variant selectors when
-  different, available form selectors, and separate large/small frame pairs.
+  different, available form selectors, and separate large/small/optional box frame pairs.
 - `large/NNN-0.txt`, `large/NNN-1.txt`: 64×48 frames.
 - `small/NNN-0.txt`, `small/NNN-1.txt`: 32×24 frames.
+- `box/NNN-0.rgba`, `box/NNN-1.rgba`: optional 32×32 full-color RGBA8
+  PC-box icon frames for the host picker. Each line is 32 RRGGBBAA pixels.
+  536 distinct native icon pairs cover all 493 selectable base species and
+  43 native alternate forms; gender/shiny do not change native box icons.
+  Egg/nonselectable and battle-only graphics are not included.
 - `routes/background-1.txt` … `background-8.txt`: eight shared 32×24 stock
   route backgrounds; multiple courses intentionally use the same background.
 - PNG copies of all frames for easy viewing. The four indexed shades map to
-  grayscale values 255, 170, 85 and 0. TXT is the canonical manifest format and
-  is imported by OpenWalker without needing Pillow.
+  grayscale values 255, 170, 85 and 0. Box PNGs preserve color and alpha.
+  TXT and RGBA are canonical manifest formats imported without Pillow.
 - `route-backgrounds.json`: background ID to relative file path. Pick the
   background using the route JSON's `background_id`.
 - `extraction-info.json`: game code, archive counts and detected table
@@ -116,7 +123,8 @@ python3 tools/build_session.py \
 
 For a test walk with no companion, substitute `--empty` for the companion
 argument. The host selects the three encounter candidates and embeds only
-the relevant frames in the session. OpenWalker need not know about the ROM
+the relevant walker frames in the session; box icons stay on the host.
+Existing sprite packs without the optional box field remain valid. OpenWalker need not know about the ROM
 file or the complete sprite database. This is **not** yet a save picker or a
 communication tool; existing active walker profiles are not replaced.
 
@@ -141,12 +149,30 @@ eight rows; each column's two bytes represent the significant and
 less-significant shade planes, with the least significant bit of each byte
 at the top. Both frames are exported without resizing or inventing colors.
 
+The optional native PC-box artwork comes from ordinary icon archive
+`a/0/2/0` (same stock US HeartGold/SoulSilver archive SHA-1), not the
+walker small-icon archive. The archive has 551 members: member 0 is NCLR
+4-bit palette data (the game uses three 16-color banks for these icons),
+members 1–6 are cell/animation UI resources, species use member ID + 7,
+and verified native alternate-form indices are selected as in the
+game's icon routine. The two frames are tiled 32×32 cells within one
+32×64 NCGR, using low nibble first; tile 0 and tile 16 begin the two
+frames. The selected palette bank is per native species/form, index zero
+is transparent, RGB555 expands to RGB888 without grayscale conversion.
+The extractor reads the actual palette and pixel data only from the
+provided ROM, checks the full layout and refuses incompatible archives.
+Numeric palette-bank assignments are factual metadata, not color/art data.
+
 Research references (format/lookup behavior, not copied artwork or code):
 
 - [pret HGSS overlay 112](https://github.com/pret/pokeheartgold/blob/1d3ed07c1eb41af5943ac525e734a7217600e243/asm/overlay_112.s):
   transfer routines, large-sprite selector, female member table and route pointer table.
 - [pret icon selector](https://github.com/pret/pokeheartgold/blob/1d3ed07c1eb41af5943ac525e734a7217600e243/src/pokemon_icon_idx.c):
-  small-form index rules.
+  small-form, native box member and palette-bank index rules.
+- [HGSS US NitroFS file map](https://github.com/pret/pokeheartgold/blob/1d3ed07c1eb41af5943ac525e734a7217600e243/heartgold.us/filesystem.csv) and
+  [icon archive build/cell metadata](https://github.com/pret/pokeheartgold/tree/1d3ed07c1eb41af5943ac525e734a7217600e243/files/poketool/icongra/poke_icon):
+  archive path, 4-bit palette, 32×64 character resources and two 32×32 cells.
+  Only layout metadata is used as reference, no original artwork is bundled.
 - [Dmitry.GR's hardware research](https://dmitry.gr/?proj=28.+pokewalker&r=05.Projects):
   original display dimensions, bitplane and EEPROM image layout.
 - [S-len's Pokewalker-Scripts](https://github.com/S-len/Pokewalker-Scripts):
@@ -187,3 +213,8 @@ and tests the staged and final AppImage through the actual GUI callbacks.
 personal host. CI uploads the AppImage and SHA-256 checksum. Separate
 glibc and musl container jobs exercise the exact same artifact with a
 synthetic ROM. No original ROM data or extracted sprites are packaged.
+
+The optional PC box path is verified on generated synthetic Nitro resources,
+including tile order, frame offsets, palette bank mapping, transparent pixels,
+and import/session isolation. Real-ROM verification of this new option is
+still pending; the existing walker-only extraction is unchanged.

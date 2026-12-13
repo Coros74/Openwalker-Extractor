@@ -31,10 +31,11 @@ def main():
         diagnostic.unlink()
         pack = parent / "OpenWalker-sprites-2"
         info = json.loads((pack / "extraction-info.json").read_text())
-        assert info["species"] == 493 and info["route_backgrounds"] == 8
+        assert info["species"] == 493 and info["route_backgrounds"] == 8 and info["box_icons"] == 536
         assert (pack / "large/000-0.png").is_file()
         assert (pack / "small/001-1.png").is_file()
         assert (pack / "routes/background-1.png").is_file()
+        assert (pack / "box/008-0.rgba").is_file() and (pack / "box/546-1.png").is_file()
         assert (existing / "keep.txt").read_text() == "do not overwrite"
         assert hashlib.sha256(rom.read_bytes()).hexdigest() == sha
         bad = parent / "bad.nds"
