@@ -12,3 +12,4 @@ __pycache__/
 /_openwalker/
 /package/
 *.spec
+/OpenWalker-sprites*/

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import queue
@@ -94,6 +95,9 @@ class ExtractorApp:
         self.rom = rom.resolve()
         self.rom_text.set(str(self.rom))
         self.error = None
+        self.last_output = None
+        self.result = None
+        self.open_folder.configure(state="disabled")
         self.status.set("Ready to extract. Click Extract to choose a destination.")
         self.start.configure(state="normal")
         self.progress.configure(mode="determinate", value=0)
@@ -213,8 +217,17 @@ def smoke(rom, destination):
         if (app.result is not None and app.error is None and app.last_output is not None
                 and (app.last_output / "manifest.json").is_file()
                 and app.result["species"] == 493 and app.result["route_backgrounds"] == 8
-                and app.open_folder["state"] == "normal"):
+                and app.open_folder.instate(["!disabled"])):
             result[0] = 0
+        # A file-based diagnostic works for Windows windowed executables
+        # where PyInstaller deliberately removes stdout/stderr.
+        report = {"ok": result[0] == 0, "error": app.error,
+                  "result": app.result,
+                  "output_exists": bool(app.last_output and (app.last_output / "manifest.json").is_file()),
+                  "open_enabled": app.open_folder.instate(["!disabled"]),
+                  "status": app.status.get()}
+        Path(destination, ".openwalker-smoke-result.json").write_text(
+            json.dumps(report), encoding="utf-8")
         root.destroy()
 
     root.after(80, check)

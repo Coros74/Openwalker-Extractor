@@ -22,8 +22,13 @@ def main():
         existing = parent / "OpenWalker-sprites"
         existing.mkdir()
         (existing / "keep.txt").write_text("do not overwrite")
-        subprocess.run([str(executable), "--smoke-test", str(rom), str(parent)],
-                       check=True, timeout=120)
+        diagnostic = parent / ".openwalker-smoke-result.json"
+        result = subprocess.run([str(executable), "--smoke-test", str(rom), str(parent)], timeout=120)
+        if result.returncode:
+            raise RuntimeError(diagnostic.read_text() if diagnostic.exists() else
+                               f"GUI exited {result.returncode} before writing its test result")
+        assert json.loads(diagnostic.read_text())["ok"]
+        diagnostic.unlink()
         pack = parent / "OpenWalker-sprites-2"
         info = json.loads((pack / "extraction-info.json").read_text())
         assert info["species"] == 493 and info["route_backgrounds"] == 8
@@ -36,6 +41,8 @@ def main():
         bad.write_bytes(bytes(512))
         error = subprocess.run([str(executable), "--smoke-test", str(bad), str(parent)], timeout=60)
         assert error.returncode != 0
+        bad_result = json.loads(diagnostic.read_text())
+        assert not bad_result["ok"] and bad_result["error"]
         assert not (parent / "OpenWalker-sprites-3").exists()
         print("Frozen GUI selection, extraction, progress completion, collision and error checks passed.")
 

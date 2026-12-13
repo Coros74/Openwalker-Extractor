@@ -8,6 +8,7 @@ permissions:
 jobs:
   extractor:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-22.04
