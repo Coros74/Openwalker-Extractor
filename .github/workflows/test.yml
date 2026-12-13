@@ -1,0 +1,29 @@
+name: Test OpenWalker Extractor
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extractor:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check out the known-compatible OpenWalker host importer
+        uses: actions/checkout@v4
+        with:
+          repository: Coros74/Openwalker
+          ref: a97c9bc6c01826d894c37e25b84741a7d2f076bf
+          path: _openwalker
+          persist-credentials: false
+      - name: Test on generated fictional ROM and validate actual host integration
+        env:
+          OPENWALKER_ROOT: ${{ github.workspace }}/_openwalker
+        run: python -m unittest discover -s tests -v

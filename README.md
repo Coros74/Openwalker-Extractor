@@ -1,2 +1,128 @@
-# Openwalker-Extractor
-For extracting assets that can be used with openwalker
+# OpenWalker Extractor
+
+A separate, offline tool for extracting walker-compatible artwork from a
+**local, user-supplied HeartGold or SoulSilver Nintendo DS ROM**. The extractor
+does not modify the ROM or save, download game assets, redistribute graphics,
+or depend on OpenWalker at runtime. This repository ships code and synthetic
+tests, not game art.
+
+## Quick start
+
+Requires Python **3.10+**, with no third-party packages. From a checkout:
+
+```sh
+python3 -m openwalker_extractor /path/to/HeartGold.nds --inspect
+python3 -m openwalker_extractor /path/to/HeartGold.nds --out extracted-hgss
+```
+
+Windows PowerShell:
+
+```powershell
+py -3 -m openwalker_extractor "C:\Games\HeartGold.nds" --inspect
+py -3 -m openwalker_extractor "C:\Games\HeartGold.nds" --out "$env:USERPROFILE\Documents\extracted-hgss"
+```
+
+The output directory must not already exist, and its parent directory must
+exist. The extractor refuses to overwrite files and validates the relevant
+inputs before generating the pack. `--inspect` reads archive/table metadata
+without writing anything. Use `--no-png` if you only want the exact indexed
+text frames and manifest.
+
+## Output
+
+- `manifest.json`: OpenWalker [schema-1 sprite pack](https://github.com/Coros74/Openwalker/blob/main/docs/session-format.md),
+  with National Pokédex species IDs 1–493, female variant selectors when
+  different, available form selectors, and separate large/small frame pairs.
+- `large/NNN-0.txt`, `large/NNN-1.txt`: 64×48 frames.
+- `small/NNN-0.txt`, `small/NNN-1.txt`: 32×24 frames.
+- `routes/background-1.txt` … `background-8.txt`: eight shared 32×24 stock
+  route backgrounds; multiple courses intentionally use the same background.
+- PNG copies of all frames for easy viewing. The four indexed shades map to
+  grayscale values 255, 170, 85 and 0. TXT is the canonical manifest format and
+  is imported by OpenWalker without needing Pillow.
+- `route-backgrounds.json`: background ID to relative file path. Pick the
+  background using the route JSON's `background_id`.
+- `extraction-info.json`: game code, archive counts and detected table
+  offsets for troubleshooting. It never contains a ROM or a local source path.
+
+The numbered filenames are **archive member IDs**, not necessarily species
+IDs. Use the manifest for species/form/gender mapping; for example, it knows
+that a female Venusaur and a male Venusaur have different large member IDs.
+Do not publish or commit the generated pack. Store output outside the
+repository (the example above does so).
+
+## Use with OpenWalker
+
+Run the existing host importer from an OpenWalker checkout. With the
+extracted pack, a local companion JSON, and a selected route:
+
+```sh
+python3 tools/build_session.py \
+  --route content/hgss/routes/00-refreshing-field.json \
+  --companion /path/to/companion.json \
+  --sprite-pack /path/to/extracted-hgss/manifest.json \
+  --route-sprite /path/to/extracted-hgss/routes/background-1.txt \
+  --out walk-session.json
+```
+
+For a test walk with no companion, substitute `--empty` for the companion
+argument. The host selects the three encounter candidates and embeds only
+the relevant frames in the session. OpenWalker need not know about the ROM
+file or the complete sprite database. This is **not** yet a save picker or a
+communication tool; existing active walker profiles are not replaced.
+
+## What the extractor reads
+
+The DS selection UI at `a/1/5/1` is not the artwork transmitted to the
+handheld. The original transfer code in ARM9 overlay 112 reads:
+
+| Resource | Layout |
+| --- | --- |
+| `a/2/5/6` | 664 LZ10-compressed members, two large frames of 768 bytes each |
+| `a/2/4/8` | Small icons, two 192-byte frames per used member |
+| ARM9 overlay 112 | Gender lookup table and route image pointer table |
+
+The reader traverses the ROM's NitroFS FNT/FAT, parses the NARC allocation
+blocks and expands the relevant LZ10 streams. If overlay 112 is BLZ-compressed,
+it is expanded read-only. Rather than hardcoding the original graphic data
+or the full gender table, it finds and validates the table shape and route
+pointer layout in the provided overlay. The numeric special-form ranges
+follow the original selection routine. A walker image is decoded in pages of
+eight rows; each column's two bytes represent the significant and
+less-significant shade planes, with the least significant bit of each byte
+at the top. Both frames are exported without resizing or inventing colors.
+
+Research references (format/lookup behavior, not copied artwork or code):
+
+- [pret HGSS overlay 112](https://github.com/pret/pokeheartgold/blob/1d3ed07c1eb41af5943ac525e734a7217600e243/asm/overlay_112.s):
+  transfer routines, large-sprite selector, female member table and route pointer table.
+- [pret icon selector](https://github.com/pret/pokeheartgold/blob/1d3ed07c1eb41af5943ac525e734a7217600e243/src/pokemon_icon_idx.c):
+  small-form index rules.
+- [Dmitry.GR's hardware research](https://dmitry.gr/?proj=28.+pokewalker&r=05.Projects):
+  original display dimensions, bitplane and EEPROM image layout.
+- [S-len's Pokewalker-Scripts](https://github.com/S-len/Pokewalker-Scripts):
+  independently identifies the large archive and LZ10 format.
+- [HGSS file map](https://ds-pokemon-hacking.github.io/docs/generation-iv/resources/hgss-file_structure/):
+  DS UI and small-icon archive locations.
+- [GBATEK](https://problemkaputt.de/gbatek.htm): Nintendo DS filesystem and compression formats.
+
+## Limitations and tests
+
+Initial target is standard HGSS ROMs matching the verified US overlay table
+layout (the code checks the layout instead of trusting a region-specific RAM
+address alone). Other regional or modified builds may work when they share
+that structure; they are not asserted compatible. Unknown layouts and
+invalid lengths fail explicitly. No shiny-specific original walker member
+is assumed, and procedurally generated Spinda spots are not yet reproduced.
+The pack includes the base artwork for Spinda. Pokémon name images, UI
+graphics, item data, sound and save data are outside this milestone.
+
+The tests generate a **fictional ROM** and exercise malformed inputs,
+compression, exact pixel order, separate animation frames, gender/form
+selectors, PNG export and complete CLI output. CI also exercises OpenWalker's
+real host importer with the fictional pack. No original game ROM is stored
+in CI or shipped. Physical/user-owned ROM verification is still required.
+
+```sh
+python3 -m unittest discover -s tests -v
+```

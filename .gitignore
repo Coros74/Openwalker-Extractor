@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.nds
+*.narc
+*.bin
+*.png
+/extracted*/
+/sprite-pack*/
+/dist/
+/build/
+*.egg-info/
+/_openwalker/
