@@ -8,12 +8,20 @@ tests, not game art.
 
 ## Desktop application
 
-Download the Windows or Linux x86-64 portable package from the Actions
-artifacts, extract the archive, and launch `OpenWalker-Extractor.exe`
-(Windows) or `OpenWalker-Extractor` (Linux). No Python installation or
-internet connection is needed for the packaged app. On Linux, if needed,
-run `chmod +x OpenWalker-Extractor` first; the binary targets glibc 2.35+
-and a desktop with X11/XWayland. It is not a universal AppImage.
+Download the Windows portable package or the Linux x86-64 **AnyLinux
+AppImage** from the Actions artifacts, extract the artifact ZIP, and launch
+`OpenWalker-Extractor.exe` (Windows) or
+`OpenWalker-Extractor-x86_64.AppImage` (Linux). On Linux, make it executable
+with your file manager or `chmod +x OpenWalker-Extractor-x86_64.AppImage`.
+No Python installation or internet connection is needed.
+
+The AnyLinux AppImage bundles a native Python/Tcl/Tk runtime and its
+libraries using the pinned AnyLinux Sharun packaging tools. It is built
+on Arch and regression-tested on Debian and Alpine Linux (musl), without
+installing Tk on those test systems. It needs an x86-64 Linux desktop with
+X11 or XWayland; no build can guarantee every historical kernel or
+distribution. If mounting is unavailable, its runtime can extract and run.
+A plain Linux glibc 2.35+ binary remains available as an optional fallback.
 
 1. Click **Browse** and select your local HGSS `.nds` file.
 2. Click **Extract** and choose an existing destination folder.
@@ -167,3 +175,15 @@ in CI or shipped. Extraction has been tested successfully against user-owned cop
 ```sh
 python3 -m unittest discover -s tests -v
 ```
+
+### AnyLinux AppImage build
+
+The separate `.github/workflows/appimage.yml` workflow builds in a disposable
+Arch Linux container, verifies the SHA-256 of the pinned `quick-sharun.sh`,
+bundles the system Python installation and explicit Tk/Tcl dependencies,
+and tests the staged and final AppImage through the actual GUI callbacks.
+`tools/build_appimage.sh` is the build script; it installs files into
+`/usr` inside the disposable container and should not be run on your
+personal host. CI uploads the AppImage and SHA-256 checksum. Separate
+glibc and musl container jobs exercise the exact same artifact with a
+synthetic ROM. No original ROM data or extracted sprites are packaged.

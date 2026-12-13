@@ -13,3 +13,6 @@ __pycache__/
 /package/
 *.spec
 /OpenWalker-sprites*/
+/AppDir/
+/dist-appimage/
+/quick-sharun

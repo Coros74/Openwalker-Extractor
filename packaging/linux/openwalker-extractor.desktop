@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=OpenWalker Extractor
+Comment=Extract a portable sprite pack from a local HGSS ROM
+Exec=openwalker-extractor
+Icon=openwalker-extractor
+Terminal=false
+Categories=Utility;Game;

@@ -1,4 +1,4 @@
-"""Exercise a frozen GUI with a synthetic ROM; no commercial files."""
+"""Exercise a packaged GUI with a synthetic ROM; no commercial files."""
 import hashlib
 import json
 from pathlib import Path
@@ -44,7 +44,7 @@ def main():
         bad_result = json.loads(diagnostic.read_text())
         assert not bad_result["ok"] and bad_result["error"]
         assert not (parent / "OpenWalker-sprites-3").exists()
-        print("Frozen GUI selection, extraction, progress completion, collision and error checks passed.")
+        print("Packaged GUI selection, extraction, progress completion, collision and error checks passed.")
 
 
 if __name__ == "__main__":

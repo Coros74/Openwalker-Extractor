@@ -1,0 +1,78 @@
+name: AnyLinux Extractor AppImage
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    timeout-minutes: 25
+    steps:
+      - name: Install native Python, Tk and packaging dependencies
+        run: |
+          pacman -Syu --noconfirm --needed git python tk tcl curl wget patchelf file strace \
+            desktop-file-utils xorg-server-xvfb xorg-xauth xorg-xdpyinfo dbus ttf-dejavu xdg-utils
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Run source regression tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Bundle and test AnyLinux AppImage
+        run: bash tools/build_appimage.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: OpenWalker-Extractor-x86_64-AppImage
+          path: |
+            dist-appimage/OpenWalker-Extractor-x86_64.AppImage
+            dist-appimage/SHA256SUMS
+          if-no-files-found: error
+
+  compatibility:
+    needs: appimage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: debian-bookworm
+            image: debian:bookworm-slim
+          - distro: alpine-musl
+            image: alpine:3.22
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: OpenWalker-Extractor-x86_64-AppImage
+          path: dist-appimage
+      - name: Verify extracted artifact on a second distribution
+        env:
+          IMAGE: ${{ matrix.image }}
+          DISTRO: ${{ matrix.distro }}
+        run: |
+          set -euo pipefail
+          (cd dist-appimage; sha256sum -c SHA256SUMS)
+          # No Tk package is installed on these test hosts. Host Python is
+          # used only to make synthetic fixtures and verify the output.
+          docker run --rm -e DISTRO -v "$PWD:/work:ro" "$IMAGE" sh -ec '
+            case "$DISTRO" in
+              debian-bookworm)
+                apt-get update
+                apt-get install -y --no-install-recommends python3 xvfb xauth fonts-dejavu-core
+                ;;
+              alpine-musl)
+                apk add --no-cache python3 xvfb xvfb-run xauth font-dejavu
+                ;;
+              *) exit 1 ;;
+            esac
+            cp /work/dist-appimage/OpenWalker-Extractor-x86_64.AppImage /tmp/OpenWalker-Extractor.AppImage
+            chmod +x /tmp/OpenWalker-Extractor.AppImage
+            export PYTHONDONTWRITEBYTECODE=1
+            export APPIMAGE_EXTRACT_AND_RUN=1
+            xvfb-run -a python3 /work/tools/smoke_desktop.py /tmp/OpenWalker-Extractor.AppImage
+          '

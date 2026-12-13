@@ -188,6 +188,20 @@ class ExtractorApp:
                         env.pop("LD_LIBRARY_PATH", None)
                     else:
                         env["LD_LIBRARY_PATH"] = original
+                if env.pop("OPENWALKER_APPIMAGE", None):
+                    appdir = env.pop("APPDIR", "")
+                    # xdg-open launches host software. Do not pass the bundled
+                    # libc, loader, Python or Tcl paths into those processes.
+                    for key in list(env):
+                        if key in ("LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT",
+                                   "PYTHONHOME", "PYTHONPATH", "TCL_LIBRARY", "TK_LIBRARY",
+                                   "FONTCONFIG_PATH", "FONTCONFIG_FILE", "APPIMAGE") or key.startswith(
+                                       ("SHARUN_", "ANYLINUX_", "CROSS_LIBC_")):
+                            env.pop(key, None)
+                    if appdir:
+                        env["PATH"] = os.pathsep.join(
+                            path for path in env.get("PATH", "").split(os.pathsep)
+                            if path != appdir and not path.startswith(appdir.rstrip("/") + "/"))
                 subprocess.Popen(["xdg-open", str(self.last_output)], start_new_session=True, env=env)
         except OSError as exc:
             self.show_error(f"Could not open the folder: {exc}")
