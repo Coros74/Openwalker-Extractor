@@ -52,6 +52,19 @@ class NativeUiTests(unittest.TestCase):
                 ("lcd.colon",8,16),("lcd.hyphen",8,16)
             ):
                 self.assertEqual(theme["icons"][key],"2"+"0"*(w-1)+"1"+"0"*(w*h-w-1))
+            for key,w,h in (
+                ("battle.actions",96,32),("battle.hp-segment",8,8),
+                ("dowsing.attempt-label",32,16),("dowsing.attempt-suffix",24,16),
+                ("cursor.up-filled",8,8),("cursor.up-inset",8,8),
+                ("inventory.item-detail",32,24),("inventory.gift-detail",32,24),
+                ("radar.bubble-one-full",16,16),("radar.bubble-two-full",16,16),
+                ("radar.bubble-three-full",16,16),("radar.reveal",16,16),
+                ("message.dowsing-search",96,16),("message.dowsing-found",96,16),
+                ("message.dowsing-empty",96,16),("message.battle-encounter",96,16),
+                ("message.battle-caught",96,16),("message.battle-stare",96,16)
+            ):
+                self.assertEqual(theme["icons"][key],"2"+"0"*(w-1)+"1"+"0"*(w*h-w-1))
+            self.assertLess(len(json.dumps(theme,separators=(",",":")).encode("ascii")),64*1024)
             self.assertEqual(len(scores["scores"]),16)
             self.assertEqual(scores["scores"]["move"],[120,123,6,2,0,127])
             # The transfer table uses nonsequential source digit/label
