@@ -57,6 +57,31 @@ UI_MAP=(
  ("settings.volume-off",0x021E8744,0x021F5D58,24,16,24,16,False),
  ("settings.volume-low",0x021E8734,0x021F5DB8,24,16,24,16,False),
  ("settings.volume-high",0x021E873C,0x021F6058,24,16,24,16,False),
+ # Native 80x16 labels contain their own heading frames. All these
+ # fixed-size menu rasters are copied into UiResources by ov112_021E7DFC.
+ ("menu.label-radar",0x021E8294,0x021F7418,80,16,80,16,False),
+ ("menu.label-dowsing",0x021E8298,0x021F7558,80,16,80,16,False),
+ ("menu.label-connect",0x021E829C,0x021F7698,80,16,80,16,False),
+ ("menu.label-trainer",0x021E82A0,0x021F77D8,80,16,80,16,False),
+ ("menu.label-inventory",0x021E82A4,0x021F7918,80,16,80,16,False),
+ ("menu.label-settings",0x021E82A8,0x021F7A58,80,16,80,16,False),
+ ("menu.navigation-left",0x021E823C,0x021F5898,8,16,8,16,False),
+ ("menu.navigation-right",0x021E8240,0x021F58D8,8,16,8,16,False),
+ ("menu.cursor-filled",0x021E8218,0x021F5698,8,8,8,8,False),
+ ("menu.cursor-inset",0x021E821C,0x021F5598,8,8,8,8,False),
+ ("lcd.watts",0x021E8208,0x021F5998,16,16,16,16,False),
+ ("lcd.slash",0x021E8204,0x021F57F8,8,16,8,16,False),
+ ("lcd.digit-0",0x021E81D4,0x021F5758,8,16,8,16,False),
+ ("lcd.digit-1",0x021E81D8,0x021F5858,8,16,8,16,False),
+ ("lcd.digit-2",0x021E81DC,0x021F5778,8,16,8,16,False),
+ ("lcd.digit-3",0x021E81E0,0x021F5918,8,16,8,16,False),
+ ("lcd.digit-4",0x021E81E4,0x021F5838,8,16,8,16,False),
+ ("lcd.digit-5",0x021E81E8,0x021F5978,8,16,8,16,False),
+ ("lcd.digit-6",0x021E81EC,0x021F5798,8,16,8,16,False),
+ ("lcd.digit-7",0x021E81F0,0x021F5878,8,16,8,16,False),
+ ("lcd.digit-8",0x021E81F4,0x021F57B8,8,16,8,16,False),
+ ("lcd.digit-9",0x021E81F8,0x021F58B8,8,16,8,16,False),
+
 )
 FIRMWARE_SIZE=49152
 FIRMWARE_SHA256="f9e210a3b74afbbd12c5a66a51cc05cb9fbac986805ff0a3bfb4be6074d15607"

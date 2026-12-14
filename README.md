@@ -287,7 +287,8 @@ python3 -m openwalker_extractor /path/to/HeartGold.nds --ui-icons --out new-pack
 python3 -m openwalker_extractor /path/to/HeartGold.nds --ui-theme-only --out new-theme
 ```
 
-This exports 35 verified named icon slots, including seven full-size home speech bubbles and the peer musical note, with editable
+Use an updated OpenWalker build that supports the new full-size menu slots before importing the new theme.
+This exports 57 verified named icon slots, including full-size main-menu titles, arrows, selection cursor, numeric glyphs and Watts symbols, seven home speech bubbles and the peer musical note, with editable
 TXT/PNG files in `ui/`, an optional `ui` manifest section, and a ready-to-use
 `walker.theme.json` for OpenWalker. Icons are fitted to its current slot sizes
 when required; unmapped slots use OpenWalker's original defaults. Other

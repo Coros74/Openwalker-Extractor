@@ -33,8 +33,27 @@ class NativeUiTests(unittest.TestCase):
             self.assertEqual(theme["icons"]["peer.note-full"],"2"+"."*7+"1"+"."*55)
             for event in ("item","watts-50","watts-20","watts-10","bored","reserved","join"):
                 self.assertEqual(theme["icons"][f"feeling.{event}"],"2"+"0"*23+"1"+"0"*359)
+            for name in ("radar","dowsing","connect","trainer","inventory","settings"):
+                self.assertEqual(theme["icons"][f"menu.label-{name}"],"2"+"0"*79+"1"+"0"*1199)
+            for name in ("menu.navigation-left","menu.navigation-right","lcd.slash",
+                         *(f"lcd.digit-{i}" for i in range(10))):
+                self.assertEqual(theme["icons"][name],"2"+"0"*7+"1"+"0"*119)
+            self.assertEqual(theme["icons"]["menu.cursor-filled"],"2"+"0"*7+"1"+"0"*55)
+            self.assertEqual(theme["icons"]["menu.cursor-inset"],"2"+"0"*7+"1"+"0"*55)
+            self.assertEqual(theme["icons"]["lcd.watts"],"2"+"0"*15+"1"+"0"*239)
             self.assertEqual(len(scores["scores"]),16)
             self.assertEqual(scores["scores"]["move"],[120,123,6,2,0,127])
+            # The transfer table uses nonsequential source digit/label
+            # addresses. A distinct pixel in each source must not change a
+            # neighboring digit or the selected heading.
+            altered=bytearray(overlay)
+            altered[0x021F5918-base]=0xff # digit 3
+            altered[0x021F7558-base]=0xff # Dowsing title
+            altered_theme,_=checked_overlay_theme(altered,base)
+            self.assertNotEqual(altered_theme["icons"]["lcd.digit-3"],theme["icons"]["lcd.digit-3"])
+            self.assertEqual(altered_theme["icons"]["lcd.digit-2"],theme["icons"]["lcd.digit-2"])
+            self.assertNotEqual(altered_theme["icons"]["menu.label-dowsing"],theme["icons"]["menu.label-dowsing"])
+            self.assertEqual(altered_theme["icons"]["menu.label-radar"],theme["icons"]["menu.label-radar"])
             changed=bytearray(overlay);changed[UI_MAP[0][1]-base]^=1
             with self.assertRaises(FormatError):checked_overlay_theme(changed,base)
             out=p/"theme";result=extract_ui_theme(rom,out)
