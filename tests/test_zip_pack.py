@@ -1,4 +1,6 @@
 """Exercise the actual CLI and compare its ZIP to the legacy output."""
+import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -28,6 +30,17 @@ class ZipPackTests(unittest.TestCase):
                 self.assertEqual(set(archive.namelist()), set(files))
                 for name, file in files.items():
                     self.assertEqual(archive.read(name), file.read_bytes(), name)
+            # CI pins the matching actual host source. Test the ZIP output
+            # through the single-file consumer, not just archive internals.
+            core = os.environ.get("OPENWALKER_ROOT")
+            if core:
+                installed = root / "installed"
+                subprocess.run([sys.executable, str(Path(core)/"tools/asset_pack.py"),
+                                "import", str(zip_only), "--out", str(installed)],
+                               check=True, capture_output=True)
+                for file in ("walker.theme.json","native-sound-scores.json","manifest.json","route-backgrounds.json"):
+                    self.assertEqual(json.loads((installed/file).read_text()),
+                                     json.loads((loose/file).read_text()), file)
 
     def test_failed_extraction_leaves_no_zip(self):
         with TemporaryDirectory() as work:
