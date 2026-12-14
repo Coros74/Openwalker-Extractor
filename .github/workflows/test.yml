@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Coros74/Openwalker
-          ref: c0d6413f3179fd2da415ef31a283b310bf9fcb0f
+          ref: f8d5ef30d00d0a83e0730766f1a50bba449bcc0f
           path: _openwalker
           persist-credentials: false
       - name: Test on generated fictional ROM and validate actual host integration

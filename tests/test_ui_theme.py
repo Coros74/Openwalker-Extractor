@@ -41,6 +41,17 @@ class NativeUiTests(unittest.TestCase):
             self.assertEqual(theme["icons"]["menu.cursor-filled"],"2"+"0"*7+"1"+"0"*55)
             self.assertEqual(theme["icons"]["menu.cursor-inset"],"2"+"0"*7+"1"+"0"*55)
             self.assertEqual(theme["icons"]["lcd.watts"],"2"+"0"*15+"1"+"0"*239)
+            # Full trainer/settings cells keep sparse strokes and native size.
+            for key,w,h in (
+                ("navigation.return-full",8,16),("cursor.right-filled",8,8),
+                ("cursor.right-inset",8,8),("cursor.right-outline",8,8),
+                ("trainer.icon",16,16),("trainer.course-icon",16,16),
+                ("lcd.steps",40,16),("lcd.time",32,16),("lcd.days",40,16),
+                ("lcd.total-days",64,16),("settings.sound-label",40,16),
+                ("settings.shade-label",40,16),("settings.contrast-sample",8,16),
+                ("lcd.colon",8,16),("lcd.hyphen",8,16)
+            ):
+                self.assertEqual(theme["icons"][key],"2"+"0"*(w-1)+"1"+"0"*(w*h-w-1))
             self.assertEqual(len(scores["scores"]),16)
             self.assertEqual(scores["scores"]["move"],[120,123,6,2,0,127])
             # The transfer table uses nonsequential source digit/label

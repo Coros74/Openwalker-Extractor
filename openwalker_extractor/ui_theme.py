@@ -81,6 +81,24 @@ UI_MAP=(
  ("lcd.digit-7",0x021E81F0,0x021F5878,8,16,8,16,False),
  ("lcd.digit-8",0x021E81F4,0x021F57B8,8,16,8,16,False),
  ("lcd.digit-9",0x021E81F8,0x021F58B8,8,16,8,16,False),
+ # Trainer Card and Settings cells, copied by the same UI transfer routine.
+ ("navigation.return-full",0x021E8244,0x021F58F8,8,16,8,16,False),
+ ("cursor.right-filled",0x021E8230,0x021F56B8,8,8,8,8,False),
+ ("cursor.right-inset",0x021E8234,0x021F5588,8,8,8,8,False),
+ ("cursor.right-outline",0x021E8238,0x021F55A8,8,8,8,8,False),
+ ("trainer.icon",0x021E86D0,0x021F5D18,16,16,16,16,False),
+ ("trainer.course-icon",0x021E86D8,0x021F5C18,16,16,16,16,False),
+ ("lcd.steps",0x021E86E0,0x021F65D8,40,16,40,16,False),
+ ("lcd.time",0x021E86E8,0x021F61F8,32,16,32,16,False),
+ # The days label is copied twice; the final 40x16 write supplies the art.
+ ("lcd.days",0x021E86F4,0x021F6538,40,16,40,16,False),
+ ("lcd.total-days",0x021E86FC,0x021F70D8,64,16,64,16,False),
+ ("settings.sound-label",0x021E871C,0x021F6498,40,16,40,16,False),
+ ("settings.shade-label",0x021E8724,0x021F63F8,40,16,40,16,False),
+ ("settings.contrast-sample",0x021E872C,0x021F57D8,8,16,8,16,False),
+ ("lcd.colon",0x021E81FC,0x021F5818,8,16,8,16,False),
+ ("lcd.hyphen",0x021E8200,0x021F5938,8,16,8,16,False),
+
 
 )
 FIRMWARE_SIZE=49152
