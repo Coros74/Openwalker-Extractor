@@ -54,6 +54,8 @@ class NativeUiTests(unittest.TestCase):
                 self.assertEqual(theme["icons"][key],"2"+"0"*(w-1)+"1"+"0"*(w*h-w-1))
             for key,w,h in (
                 ("battle.actions",96,32),("battle.hp-segment",8,8),
+                ("battle.hit-effect",16,32),("battle.critical-effect",16,32),
+                ("battle.cloud",32,24),("battle.star",8,8),
                 ("dowsing.attempt-label",32,16),("dowsing.attempt-suffix",24,16),
                 ("cursor.up-filled",8,8),("cursor.up-inset",8,8),
                 ("inventory.item-detail",32,24),("inventory.gift-detail",32,24),
@@ -73,11 +75,16 @@ class NativeUiTests(unittest.TestCase):
             altered=bytearray(overlay)
             altered[0x021F5918-base]=0xff # digit 3
             altered[0x021F7558-base]=0xff # Dowsing title
+            altered[0x021F6718-base]=0xff # closing cloud
+            altered[0x021F5708-base]=0xff # capture star
             altered_theme,_=checked_overlay_theme(altered,base)
             self.assertNotEqual(altered_theme["icons"]["lcd.digit-3"],theme["icons"]["lcd.digit-3"])
             self.assertEqual(altered_theme["icons"]["lcd.digit-2"],theme["icons"]["lcd.digit-2"])
             self.assertNotEqual(altered_theme["icons"]["menu.label-dowsing"],theme["icons"]["menu.label-dowsing"])
             self.assertEqual(altered_theme["icons"]["menu.label-radar"],theme["icons"]["menu.label-radar"])
+            self.assertNotEqual(altered_theme["icons"]["battle.cloud"],theme["icons"]["battle.cloud"])
+            self.assertNotEqual(altered_theme["icons"]["battle.star"],theme["icons"]["battle.star"])
+            self.assertEqual(altered_theme["icons"]["battle.hit-effect"],theme["icons"]["battle.hit-effect"])
             changed=bytearray(overlay);changed[UI_MAP[0][1]-base]^=1
             with self.assertRaises(FormatError):checked_overlay_theme(changed,base)
             out=p/"theme";result=extract_ui_theme(rom,out)
