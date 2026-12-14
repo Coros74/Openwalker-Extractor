@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 from test_extractor import fake_rom
+from openwalker_extractor.ui_theme import UI_MAP
 from music_fixture import synthetic_sdat
 
 
@@ -42,11 +43,16 @@ def main():
             assert info["species"] == 493 and info["route_backgrounds"] == 8 and info["box_icons"] == 536
             assert {"large/000-0.png","small/001-1.png","routes/background-1.png","ui/menu.radar.png",
                     "box/008-0.rgba","box/546-1.png"}.issubset(names)
-            assert info["ui_icons"]==103
+            assert info["ui_icons"]==len(UI_MAP)
             icons=json.loads(archive.read("walker.theme.json"))["icons"]
             for name in ("item","watts-50","watts-20","watts-10","bored","reserved","join"):
                 assert len(icons["feeling."+name])==24*16
             assert len(icons["peer.note-full"])==8*8
+            assert len(icons)==len(UI_MAP)
+            for name,width,height in (("hit-effect",16,32),("critical-effect",16,32),
+                                      ("cloud",32,24),("star",8,8)):
+                assert len(icons["battle."+name])==width*height
+                assert "ui/battle."+name+".png" in names
             if renderer:
                 assert info["menu_music"]["loop_end"]>info["menu_music"]["loop_start"]
                 assert "music/pokewalker-menu.wav" in names
