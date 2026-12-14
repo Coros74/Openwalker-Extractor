@@ -99,7 +99,10 @@ uncheck **Include full-color PC box icons** in the GUI or pass
   grayscale values 255, 170, 85 and 0. Box PNGs preserve color and alpha.
   TXT and RGBA are canonical manifest formats imported without Pillow.
 - `route-backgrounds.json`: background ID to relative file path. Pick the
-  background using the route JSON's `background_id`.
+  background using the route JSON's `background_id`. On supported English US
+  HGSS ROMs, this manifest also includes all 27 original course descriptions,
+  keyed by the course ID (not background ID). Other ROM layouts safely omit
+  this optional text. No original descriptions are bundled.
 - `extraction-info.json`: game code, archive counts and detected table
   offsets for troubleshooting. It never contains a ROM or a local source path.
 

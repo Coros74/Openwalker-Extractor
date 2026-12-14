@@ -16,6 +16,7 @@ from .formats import FormatError, NdsRom, checked_slice, narc, lz10
 from .box_icons import read_box_icons
 from .music import render_menu_music, WAV_NAME
 from .ui_theme import write_theme
+from .route_text import read_course_descriptions
 
 LARGE_PATH = "a/2/5/6"
 SMALL_PATH = "a/2/4/8"
@@ -185,6 +186,8 @@ def read_game(rom_path: Path):
                     "overlay_ram_address": f"0x{base:08X}",
                     "gender_table_offset": f"0x{gender_offset:X}",
                     "route_table_offset": f"0x{route_offset:X}"}
+        descriptions=read_course_descriptions(rom)
+        if descriptions: metadata["route_descriptions"]=descriptions
     return metadata, large, small, pairs, routes
 
 
@@ -272,7 +275,11 @@ def extract(rom_path: Path, output: Path, *, png: bool = True, box_icons: bool =
             completed+=1
         report("Creating sprite manifest", completed, total)
         _write_json(stage / "manifest.json", manifest)
-        _write_json(stage / "route-backgrounds.json", {"schema": 1, "catalog": "hgss", "backgrounds": backgrounds})
+        route_manifest={"schema":1,"catalog":"hgss","backgrounds":backgrounds}
+        descriptions=metadata.pop("route_descriptions",{})
+        if descriptions:route_manifest["descriptions"]=descriptions
+        metadata["route_descriptions"]=len(descriptions)
+        _write_json(stage / "route-backgrounds.json",route_manifest)
         _write_json(stage / "extraction-info.json", {"schema": 1, **metadata,
                     "species": SPECIES_COUNT, "sprite_entries": len(records), "route_backgrounds": len(routes), "box_icons":len(icons)})
         if output.exists():
