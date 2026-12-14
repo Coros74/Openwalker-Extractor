@@ -25,10 +25,11 @@ A plain Linux glibc 2.35+ binary remains available as an optional fallback.
 
 1. Click **Browse** and select your local HGSS `.nds` file.
 2. Click **Extract** and choose an existing destination folder.
-3. The app creates a new `OpenWalker-sprites` folder there. If that name
-   already exists, it creates `OpenWalker-sprites-2`, etc., rather than
-   overwriting anything. The progress bar tracks extraction; after it finishes,
-   **Open output folder** opens the portable pack.
+3. The app creates one `OpenWalker-sprites.zip` there. If that name already
+   exists, it chooses `OpenWalker-sprites-2.zip`, and so on. Transfer that
+   ZIP as-is to OpenWalker; there is no need to unzip it on Android.
+   Select **Save a loose folder instead of ZIP** to inspect or edit the
+   files. Firmware reference exports still use folders.
 
 The GUI uses the same extractor as the CLI, including the same exact TXT
 frames and optional-preview PNGs (enabled by default). Nothing is bundled
@@ -61,6 +62,7 @@ Requires Python **3.10+**, with no third-party packages. From a checkout:
 
 ```sh
 python3 -m openwalker_extractor /path/to/HeartGold.nds --inspect
+python3 -m openwalker_extractor /path/to/HeartGold.nds --zip OpenWalker-sprites.zip
 python3 -m openwalker_extractor /path/to/HeartGold.nds --out extracted-hgss
 ```
 
@@ -71,7 +73,7 @@ py -3 -m openwalker_extractor "C:\Games\HeartGold.nds" --inspect
 py -3 -m openwalker_extractor "C:\Games\HeartGold.nds" --out "$env:USERPROFILE\Documents\extracted-hgss"
 ```
 
-The output directory must not already exist, and its parent directory must
+The output ZIP or directory must not already exist, and its parent directory must
 exist. The extractor refuses to overwrite files and validates the relevant
 inputs before generating the pack. `--inspect` reads archive/table metadata
 without writing anything. Use `--no-png` if you only want the exact indexed

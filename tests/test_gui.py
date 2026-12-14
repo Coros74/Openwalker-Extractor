@@ -11,11 +11,11 @@ class GuiTests(unittest.TestCase):
     def test_destination_never_overwrites(self):
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory)
-            first = available_output(parent)
+            first = available_output(parent, zip_output=False)
             self.assertEqual(first.name, "OpenWalker-sprites")
             first.mkdir()
             (first / "important.txt").write_text("keep me")
-            second = available_output(parent)
+            second = available_output(parent, zip_output=False)
             self.assertEqual(second.name, "OpenWalker-sprites-2")
             self.assertEqual((first / "important.txt").read_text(), "keep me")
 
