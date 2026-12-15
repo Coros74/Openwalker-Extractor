@@ -87,10 +87,27 @@ class ExtractorApp:
         self.status_label.grid(row=10, column=0, columnspan=2, sticky="w", pady=(8, 8))
         self.open_folder = ttk.Button(panel, text="Open output folder", command=self.open_result, state="disabled")
         self.open_folder.grid(row=11, column=0, columnspan=2, sticky="w")
-        ttk.Label(panel, text="Offline • your ROM is never modified", foreground="#606060").grid(
-            row=11, column=0, columnspan=2, sticky="w", pady=(12, 0))
-        panel.bind("<Configure>", lambda e: self.status_label.configure(wraplength=max(200, e.width - 36)))
+        self.offline_note = ttk.Label(panel, text="Offline • your ROM is never modified", foreground="#606060")
+        self.offline_note.grid(row=12, column=0, columnspan=2, sticky="w", pady=(12, 0))
+        self.panel = panel
+        panel.bind("<Configure>", self._fit_layout)
+        self.status.trace_add("write", lambda *_: root.after_idle(self._fit_minimum))
+        root.after_idle(self._fit_minimum)
         self.root.after(60, self.poll)
+
+    def _fit_layout(self, event):
+        wrap = max(200, event.width - 36)
+        if int(self.status_label.cget("wraplength")) != wrap:
+            self.status_label.configure(wraplength=wrap)
+        self.root.after_idle(self._fit_minimum)
+
+    def _fit_minimum(self):
+        # The success message contains a potentially long output path. Keep the
+        # result button and offline reassurance visible even at minimum size.
+        self.root.update_idletasks()
+        size = (480, max(380, self.panel.winfo_reqheight()))
+        if self.root.minsize() != size:
+            self.root.minsize(*size)
 
     def _choose_rom_dialog(self):
         return filedialog.askopenfilename(parent=self.root, title="Select a HeartGold or SoulSilver ROM",
@@ -288,7 +305,21 @@ def smoke(rom, destination, renderer=None):
         if app.last_output and app.last_output.is_file():
             with ZipFile(app.last_output) as archive:
                 names=set(archive.namelist())
-        if (app.result is not None and app.error is None and app.last_output is not None
+        # Reproduce the completed extraction layout in the actual packaged Tk
+        # application, including the minimum-sized window. These two widgets
+        # used to occupy the exact same grid cell.
+        root.deiconify()
+        root.geometry("480x380")
+        root.update()
+        app._fit_minimum()
+        root.update()
+        layout_ok = (
+            int(app.open_folder.grid_info()["row"]) < int(app.offline_note.grid_info()["row"])
+            and app.open_folder.winfo_ismapped() and app.offline_note.winfo_ismapped()
+            and app.open_folder.winfo_y() + app.open_folder.winfo_height() <= app.offline_note.winfo_y()
+            and app.offline_note.winfo_y() + app.offline_note.winfo_height() <= app.panel.winfo_height()
+        )
+        if (layout_ok and app.result is not None and app.error is None and app.last_output is not None
                 and "manifest.json" in names
                 and app.result["species"] == 493 and app.result["route_backgrounds"] == 8
                 and app.result["box_icons"] == 536
@@ -303,6 +334,7 @@ def smoke(rom, destination, renderer=None):
                   "result": app.result,
                   "output_exists": "manifest.json" in names,
                   "open_enabled": app.open_folder.instate(["!disabled"]),
+                  "layout_ok": layout_ok,
                   "status": app.status.get()}
         Path(destination, ".openwalker-smoke-result.json").write_text(
             json.dumps(report), encoding="utf-8")
