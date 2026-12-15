@@ -1,0 +1,73 @@
+name: Publish OpenWalker Extractor 1.1
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-v1.1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: extractor-release-v1.1
+  cancel-in-progress: false
+jobs:
+  desktop:
+    uses: ./.github/workflows/test.yml
+  appimage:
+    uses: ./.github/workflows/appimage.yml
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: [desktop, appimage]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: OpenWalker-Extractor-Windows-x64
+          path: windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: OpenWalker-Extractor-x86_64-AppImage
+          path: linux
+      - name: Prepare permanent release assets
+        run: |
+          set -euo pipefail
+          test -s windows/OpenWalker-Extractor.exe
+          test -s windows/LICENSE
+          test -d windows/third-party-notices
+          (cd linux && sha256sum -c SHA256SUMS)
+          mkdir release
+          (cd windows && zip -q -r ../release/OpenWalker-Extractor-Windows-x64-portable.zip .)
+          cp linux/OpenWalker-Extractor-x86_64.AppImage release/
+          (cd release && sha256sum OpenWalker-Extractor-Windows-x64-portable.zip OpenWalker-Extractor-x86_64.AppImage > SHA256SUMS)
+      - name: Publish v1.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view v1.1 --json tagName >/dev/null 2>&1; then
+            echo "Release v1.1 already exists; refusing to overwrite it."
+            exit 1
+          fi
+          cat > /tmp/release-notes.md <<'EOF'
+          OpenWalker Extractor 1.1 makes importing a complete artwork and sound pack into OpenWalker simpler.
+
+          - Default portable ZIP output for one-step import; optional loose-folder export for inspecting or customizing files.
+          - Improved National Pokédex species, gender and form mapping and optional full-color PC box icons (536 native icon pairs).
+          - Optional original menu music rendered as a ready-to-use WAV from your local ROM using a separately installed DualRip-cli.
+          - Optional native walker interface artwork and sound scores from supported English US HeartGold/SoulSilver layouts; supported known firmware exports for resident assets.
+          - Original descriptions for all 27 courses from supported English US ROMs, with eight shared route backgrounds.
+          - Fixed the Open output folder button overlapping the offline reassurance label, and added packaged-window regression coverage.
+          - Windows x64 portable ZIP and Linux x86-64 AnyLinux AppImage. The same source and fixtures passed Windows, Linux, Debian and Alpine compatibility checks.
+
+          The extractor runs locally, never modifies the ROM, and refuses to overwrite an existing output pack. Game files, firmware, graphics and music are not bundled or redistributed. Optional features require compatible source layouts; see the README for exact supported formats and limitations.
+
+          **Windows:** unzip and launch OpenWalker-Extractor.exe.
+          **Linux:** download the AppImage, make it executable, and launch it. Requires x86-64 and an X11/XWayland desktop. If FUSE mounting is unavailable, use `APPIMAGE_EXTRACT_AND_RUN=1 ./OpenWalker-Extractor-x86_64.AppImage`.
+
+          SHA256SUMS verifies both permanent release downloads.
+          EOF
+          gh release create v1.1 release/* --target "$GITHUB_SHA" --title "OpenWalker Extractor 1.1" --notes-file /tmp/release-notes.md --latest
+          gh release view v1.1 --json url,tagName,isDraft,isPrerelease,assets
